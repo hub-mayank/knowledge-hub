@@ -153,6 +153,7 @@ describe("the selection toolbar's DOM contract", () => {
       "Inline code",
       "Link",
       "Clear formatting",
+      "Text style",
     ]);
     for (const b of buttons) expect(b.getAttribute("type")).toBe("button");
     expect(toolbarElement().getAttribute("role")).toBe("toolbar");
@@ -169,6 +170,7 @@ describe("the selection toolbar's DOM contract", () => {
       "Inline code",
       "Link",
       "Clear formatting",
+      "Text style",
       "Comment on selection",
     ]);
   });

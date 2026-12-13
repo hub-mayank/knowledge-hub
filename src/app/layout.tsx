@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { NONCE_HEADER } from "@/lib/content-security-policy";
 import "./globals.css";
+import "./editor-format.css";
 import { inter } from "./fonts";
 import { THEME_PRE_PAINT_SCRIPT } from "./theme-script";
 
