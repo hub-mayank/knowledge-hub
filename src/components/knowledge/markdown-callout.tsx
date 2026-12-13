@@ -19,13 +19,13 @@ export const CALLOUTS: Record<CalloutKind, { title: string; Icon: LucideIcon; li
  * A quote, or — where `remarkCallouts` marked it — a callout: the quote's line, a title that says
  * its kind, and the body unmuted. Not a `<blockquote>`: nobody is being quoted.
  */
-export function MarkdownQuote(props: { children?: ReactNode; [CALLOUT_ATTRIBUTE]?: string }) {
+export function MarkdownQuote(props: { id?: string; children?: ReactNode; [CALLOUT_ATTRIBUTE]?: string }) {
   const callout = CALLOUTS[props[CALLOUT_ATTRIBUTE] as CalloutKind];
-  if (!callout) return <blockquote>{props.children}</blockquote>;
+  if (!callout) return <blockquote id={props.id}>{props.children}</blockquote>;
   const { title, Icon, line, glyph } = callout;
   // The body's first block sits close under the title it belongs to, not a paragraph's distance away.
   return (
-    <div role="note" data-callout={props[CALLOUT_ATTRIBUTE]} className={`my-3 border-l-2 pl-4 text-kh-text [&>:nth-child(2)]:mt-1 ${line}`}>
+    <div id={props.id} role="note" data-callout={props[CALLOUT_ATTRIBUTE]} className={`my-3 border-l-2 pl-4 text-kh-text [&>:nth-child(2)]:mt-1 ${line}`}>
       <div className="flex items-center gap-2 font-medium">
         <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${glyph}`} />
         {title}

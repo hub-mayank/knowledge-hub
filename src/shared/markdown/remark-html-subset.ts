@@ -219,7 +219,10 @@ function pair(parent: Parents, read: (children: readonly RootContent[], index: n
     if (found === -1) continue;
     const { tag: opening, at } = open[found];
     open.length = found;
-    children.splice(at, index - at + 1, opening.make!(children.slice(at + 1, index)));
+    const element = opening.make!(children.slice(at + 1, index));
+    const id = children[at].data?.hProperties?.id;
+    if (opening.name === "details" && id && element.data?.hProperties) element.data.hProperties.id = id;
+    children.splice(at, index - at + 1, element);
     index = at;
   }
 }

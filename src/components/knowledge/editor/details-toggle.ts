@@ -82,7 +82,7 @@ export function flipNearestDetails(view: EditorView, pos: number, keepCaret = fa
   if (!view.editable) return false;
   const found = nearestDetailsOpener(view.state, pos);
   if (!found) return false;
-  const tr = view.state.tr.setNodeMarkup(found.position, undefined, { open: !found.open });
+  const tr = view.state.tr.setNodeMarkup(found.position, undefined, { ...view.state.doc.nodeAt(found.position)?.attrs, open: !found.open });
   // Closing hides the body, so a caret in it goes to the title; a caret already in the title stays where it is.
   dispatchBlockAction(view, tr, found.open && !keepCaret ? found.position + 2 : view.state.selection.from);
   return true;

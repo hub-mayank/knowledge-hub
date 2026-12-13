@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  * table's longest words (globals.css); it is a tab stop only while it does, so a keyboard can scroll it and a
  * table that fits adds nothing to the tab order.
  */
-export function MarkdownTable({ children }: { children?: ReactNode }) {
+export function MarkdownTable({ children, id }: { children?: ReactNode; id?: string }) {
   const region = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
   useEffect(() => {
@@ -22,7 +22,7 @@ export function MarkdownTable({ children }: { children?: ReactNode }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <div ref={region} role="region" aria-label="Table" tabIndex={scrolls ? 0 : undefined} className="kh-markdown-table kh-focus-ring">
+    <div id={id} ref={region} role="region" aria-label="Table" tabIndex={scrolls ? 0 : undefined} className="kh-markdown-table kh-focus-ring">
       <table>{children}</table>
     </div>
   );

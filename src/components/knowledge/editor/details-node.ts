@@ -1,4 +1,5 @@
-type ElementData = { hName?: string; hProperties?: { open?: boolean } };
+import { blockLinkMarker, isBlockId } from "@/shared/markdown/remark-block-links";
+type ElementData = { hName?: string; hProperties?: { open?: boolean; id?: string } };
 type MarkdownChild = { type: string; value?: unknown; url?: string; children?: MarkdownChild[] };
 import { Fragment, type Mark, type Node as ProseNode, type Schema, Slice } from '@milkdown/kit/prose/model';
 import { isHistoryTransaction } from '@milkdown/kit/prose/history';
@@ -85,16 +86,20 @@ export function summaryMarkdownChildren(children: readonly MarkdownChild[] | und
 export const detailsRemark = $remark('khDetails', () => remarkDetailsSubset);
 const details = $node('details', () => ({
   group: 'block', content: '(details_summary | details_heading) details_body', defining: true,
-  attrs: { open: { default: false } },
+  attrs: { open: { default: false }, blockId: { default: null } },
   parseDOM: [{ tag: 'details', getAttrs: dom => ({ open: (dom as HTMLDetailsElement).open }) }],
   toDOM: node => ['details', { class: 'kh-editor-details', ...(node.attrs.open ? { open: '' } : {}) }, 0],
   parseMarkdown: {
     match: node => node.type === 'khElement' && (node.data as ElementData | undefined)?.hName === 'details',
-    runner: (state, node, type) => { state.openNode(type, { open: Boolean((node.data as ElementData | undefined)?.hProperties?.open) }).next(node.children).closeNode(); },
+    runner: (state, node, type) => {
+      const props = (node.data as ElementData | undefined)?.hProperties;
+      state.openNode(type, { open: Boolean(props?.open), blockId: isBlockId(props?.id) ? props.id : null }).next(node.children).closeNode();
+    },
   },
   toMarkdown: {
     match: node => node.type.name === 'details',
     runner: (state, node) => {
+      if (isBlockId(node.attrs.blockId)) state.addNode("html", undefined, blockLinkMarker(node.attrs.blockId));
       const opening = node.attrs.open ? '<details open>' : '<details>';
       const title = node.firstChild!;
       if (title.type.name === 'details_heading') {
@@ -921,7 +926,7 @@ const interaction = $prose(() => new Plugin({
         const start = view.posAtDOM(disclosure, 0) - 1;
         const node = view.state.doc.nodeAt(start);
         if (node?.type.name !== "details") return false;
-        const tr = view.state.tr.setNodeMarkup(start, undefined, { open: !node.attrs.open });
+        const tr = view.state.tr.setNodeMarkup(start, undefined, { ...node.attrs, open: !node.attrs.open });
         tr.setSelection(TextSelection.near(tr.doc.resolve(start + 2)));
         view.dispatch(tr);
         view.focus();
@@ -942,7 +947,7 @@ const interaction = $prose(() => new Plugin({
       if (depth === null) return false;
       const start = $from.before(depth);
       const node = $from.node(depth);
-      const tr = view.state.tr.setNodeMarkup(start, undefined, { open: true });
+      const tr = view.state.tr.setNodeMarkup(start, undefined, { ...node.attrs, open: true });
       tr.setSelection(TextSelection.near(tr.doc.resolve(start + 1 + node.firstChild!.nodeSize + 2)));
       view.dispatch(tr.scrollIntoView());
       return true;
