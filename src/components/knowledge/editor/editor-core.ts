@@ -9,6 +9,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $ctx, $prose, getMarkdown, replaceAll } from "@milkdown/kit/utils";
 import { detailsPlugins, detailsRemark } from "./details-node";
 import { focusWriting } from "./focus-writing";
+import { formatMark, configureFormatStringify } from "./format-mark";
 import { readerHints } from "./reader-hints";
 import { codeBlockBackspace, liftAtDocumentStart, liftFirstListItem, liftListItemOverNested } from "./block-backspace";
 import { flipNearestDetails, handleDetailsDeleteKey, inToggleTitle } from "./details-toggle";
@@ -262,6 +263,7 @@ export async function createMarkdownEditor(options: EditorOptions): Promise<Mark
       // A `[[wikilink]]` is a node here, and has to be written back as it was: both halves are needed, and
       // this is the half that cannot be a plugin (the stringify options are read when the editor is built).
       configureWikiLinkStringify(ctx);
+      configureFormatStringify(ctx);
       configureCellBreakStringify(ctx);
       configureEmptyQuoteStringify(ctx);
       // Milkdown also refuses Shift+Enter in a table, where a break could only be written as a space. Here it has a writing.
@@ -336,6 +338,7 @@ export async function createMarkdownEditor(options: EditorOptions): Promise<Mark
     .use(scrollableTable)
     // In every host of the editor, not an extra: a document with a wikilink must survive being opened in it.
     .use(wikiLinkPlugins)
+    .use(formatMark)
     .use(readerHints)
     .use(blockLinkPlugin)
     .use(pasteHtml)

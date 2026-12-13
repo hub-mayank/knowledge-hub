@@ -1,3 +1,4 @@
+import { mountStyleMenu } from "./style-menu";
 import { computePosition, flip, getOverflowAncestors, offset, shift } from "@floating-ui/dom";
 import { commandsCtx } from "@milkdown/kit/core";
 import type { Ctx, MilkdownPlugin } from "@milkdown/kit/ctx";
@@ -25,6 +26,7 @@ import { summaryHrefAllowed } from "@/shared/markdown/summary-html";
 import { parseDocumentHref } from "@/modules/knowledge/domain/document-links";
 import { linkLookupKey } from "@/modules/knowledge/domain/link-graph";
 import type { RenderedLinks } from "../rendered-links";
+import { agentTool } from "./agent-selection";
 import { COMMENT_SHORTCUT, isCommentShortcut } from "../review-shortcut";
 
 const tooltip = tooltipFactory("khSelectionToolbar");
@@ -481,6 +483,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
             return { item, button };
           });
 
+          const closeStyleMenu = mountStyleMenu(editorView, element, buttons);
           const input = document.createElement("input");
           const commentGroup = document.createElement("div");
           commentGroup.className = "ml-1 border-l border-kh-border pl-1";
@@ -508,6 +511,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
           });
           commentGroup.append(commentButton);
           commentGroup.hidden = !comment?.available();
+          const destroyAgent = agentTool(editorView, ctx, buttons);
           if (comment) buttons.append(commentGroup);
           // The toolbar is one tab stop, as a toolbar is: Tab enters it, arrows move, Escape returns. The
           // buttons were all tab stops before; with a selection, Tab fell through to the next in-document
@@ -933,7 +937,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
             },
             floatingUIOptions: { middleware: [flip(() => ({ boundary: boundary(), padding: formatBarInset() })), offset(8), shift(() => ({ padding: formatBarInset() }))] },
           });
-          provider.onHide = () => { closeTurnMenu(); showButtons(); };
+          provider.onHide = () => { closeStyleMenu(); closeTurnMenu(); showButtons(); };
           // Focus leaving the toolbar for the page hides it; moving between its own buttons (or back to
           // the text) does not. The editor's blur listener cannot see this once the toolbar has focus.
           function hideOnToolbarBlur(event: FocusEvent) {
@@ -1005,6 +1009,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
               if (!view.state.selection.empty) setTurnLabel(view);
               turnButton.disabled = !view.editable;
               // The menu is for the blocks it opened over: another selection, or another document, closes it.
+              if (prevState && (!prevState.doc.eq(view.state.doc) || !prevState.selection.eq(view.state.selection))) closeStyleMenu();
               if (!turnMenu.hidden && prevState && (!prevState.doc.eq(view.state.doc) || !prevState.selection.eq(view.state.selection))) closeTurnMenu();
               for (const { item, button } of pressers) {
                 button.setAttribute("aria-pressed", String(item.active(view)));
@@ -1016,6 +1021,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
               provider.update(view);
             },
             destroy: () => {
+              destroyAgent?.();
               editorView.dom.removeEventListener("keydown", captureSelectionOnTab, true);
               editorView.dom.removeEventListener("keydown", focusToolbarOnTab, true);
               element.removeEventListener("focusout", hideOnToolbarBlur);
