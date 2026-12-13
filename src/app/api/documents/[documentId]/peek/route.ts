@@ -1,3 +1,5 @@
+import { normalizeLinkKey } from "@/modules/knowledge/domain/link-resolution";
+import { isWritableAsWikiLink } from "@/modules/knowledge/domain/wiki-link-title";
 import type { DocumentLinkView } from "@/modules/knowledge/application/knowledge-link-service";
 import type { DocumentBreadcrumbSegment } from "@/components/knowledge/document-breadcrumb";
 import { documentLocation } from "@/server/document-location";
@@ -13,9 +15,20 @@ export async function GET(request: Request, context: { params: Promise<{ documen
     // unauthorized or archived access fails exactly like the preview route.
     // `?brief`: the document and what reading it needs, without the header's facts (the Inbox pane). An
     // archived document is still read there, read-only, so its discussions can be seen and settled.
-    const brief = new URL(request.url).searchParams.has("brief");
+    const query = new URL(request.url).searchParams;
+    const brief = query.has("brief") && !query.has("paste");
     const view = brief ? await services.queries.getDocument(caller, documentId, { includeArchived: true }) : await services.queries.getDocument(caller, documentId);
     const source = brief ? await services.queries.getSource(caller, view.sourceId, { includeArchived: true }) : await services.queries.getSource(caller, view.sourceId);
+    if (query.has("paste")) {
+      // Keep the URL when a title alone cannot safely identify this document.
+      const { workspaceId, sourceId, pageIcon } = view;
+      const title = view.currentRevision.title;
+      const { targets, truncated } = await services.links.listLinkTargets(caller, workspaceId);
+      const key = normalizeLinkKey(title);
+      const matches = targets.filter(target => normalizeLinkKey(target.title) === key);
+      const mention = !truncated && matches.length === 1 && matches[0].documentId === documentId && isWritableAsWikiLink(title);
+      return { workspaceId, sourceId, documentId, title, pageIcon, mention };
+    }
     // What this document links to and what links to it, for the side-peek
     // pane's clickable wikilinks. Like the full page's getDocumentLinkModel
     // null path, any failure becomes null and the pane renders plain text.
