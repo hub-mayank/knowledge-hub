@@ -215,6 +215,7 @@ test("Viewing keeps the same editor and works inside focus mode", async ({page})
   await page.getByRole("button", { name: "Editing mode" }).click();
   await page.getByRole("menuitem", { name: "Viewing", exact: true }).click();
   await expect(editor).toHaveAttribute("contenteditable", "false");
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe("Selected passage");
   await expect.poll(async () => Math.abs(await passage.evaluate(el => el.getBoundingClientRect().top) - y)).toBeLessThan(3);
   await page.keyboard.press("Control+Shift+f");
   await page.getByRole("button", { name: "Viewing mode" }).click();

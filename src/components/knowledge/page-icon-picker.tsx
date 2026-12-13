@@ -23,10 +23,12 @@ export function PageIconPicker({
   documentId,
   icon,
   editable,
+  reserveSlot = false,
 }: {
   documentId: string;
   icon: string | null;
   editable: boolean;
+  reserveSlot?: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -120,6 +122,10 @@ export function PageIconPicker({
   }
 
   if (!editable) {
+    // Switching to Viewing should leave the title at the same height.
+    if (reserveSlot) return current
+      ? <div className="mt-2 flex h-10 items-center px-1" aria-hidden="true"><span data-page-icon className="text-display leading-8">{current}</span></div>
+      : <div className="h-8" aria-hidden="true" />;
     return current ? <span data-page-icon className="mt-2 block select-none text-display leading-8" aria-hidden="true">{current}</span> : null;
   }
 

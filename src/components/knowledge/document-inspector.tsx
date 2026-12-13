@@ -581,7 +581,7 @@ export function DocumentDetailClient({
             contentOwnsTitle={contentOwnsTitle}
             actions={headerActions}
             onRunAction={runAction}
-            beforeTitle={<PageIconPicker documentId={inspectorData.documentId} icon={pageIcon ?? null} editable={canEditPage} />}
+            beforeTitle={<PageIconPicker reserveSlot={viewing} documentId={inspectorData.documentId} icon={pageIcon ?? null} editable={canEditPage} />}
             metaAfterTitle={metaDrawnInArticle}
           />
         {/* A page that opens with its own `# Title` has that title in the article; the meta line and the disclosure
