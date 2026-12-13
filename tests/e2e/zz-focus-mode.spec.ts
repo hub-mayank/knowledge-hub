@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures/test";
+import { expect, test, type Locator, type Page } from "./fixtures/test";
 import { personalWorkspaceId } from "./fixtures/my-space";
 import { openPalette } from "./fixtures/palette";
 
@@ -121,4 +121,67 @@ test("reading preferences survive reload and focus memory follows only the chose
   await page.reload();
   await expect(editor).toBeEditable();
   await expect(header).toHaveCount(0);
+});
+
+function distanceFromCenter(passage: Locator) {
+  return passage.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const pane = el.closest(".kh-document-pane")!.getBoundingClientRect();
+    const toolbar = document.querySelector("[data-focus-mode]")!.getBoundingClientRect();
+    return Math.abs(box.top + box.height / 2 - (toolbar.bottom + pane.bottom) / 2);
+  });
+}
+
+test("writing aids follow a caret, respect selections and stop on exit", async ({ page }) => {
+  const editor = await note(page);
+  const passage = editor.getByText("Selected passage", { exact: true });
+  const pane = page.getByRole("region", { name: "Document content" });
+  await page.keyboard.press("Control+Shift+f");
+  await page.getByRole("button", { name: "Focus settings" }).click();
+  const option = (name: string) => page.getByRole("menuitemcheckbox", { name });
+  await option("Paragraph spotlight").click();
+  await expect(pane).not.toHaveAttribute("data-typewriter");
+  await option("Typewriter scrolling").click();
+  await page.keyboard.press("Escape");
+  await passage.click();
+  await page.mouse.move(2, 600);
+  const other = editor.locator("p").first();
+  await expect(other).toHaveCSS("opacity", "0.56");
+  await expect(passage).toHaveCSS("opacity", "1");
+  await page.keyboard.press("End");
+  await pane.evaluate(el => { el.scrollTop += 150; });
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => distanceFromCenter(passage)).toBeLessThan(5);
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(other).toHaveCSS("opacity", "1");
+  await page.keyboard.press("ArrowRight");
+  await expect(other).toHaveCSS("opacity", "0.56");
+  await page.keyboard.press("Control+Shift+f");
+  await expect(other).toHaveCSS("opacity", "1");
+  await expect(pane).not.toHaveAttribute("data-typewriter");
+  await expect(editor.locator(".kh-current-passage")).toHaveCount(0);
+});
+
+test("typewriter alone restores its preference and follows typing after a manual scroll", async ({ page }) => {
+  test.setTimeout(60_000);
+  const editor = await note(page);
+  await page.keyboard.press("Control+Shift+f");
+  await page.getByRole("button", { name: "Focus settings" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Typewriter scrolling" }).click();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(editor).toBeEditable();
+  const pane = page.getByRole("region", { name: "Document content" });
+  await expect(pane).not.toHaveAttribute("data-typewriter");
+  await page.keyboard.press("Control+Shift+f");
+  await expect(pane).toHaveAttribute("data-typewriter", "true");
+  await expect(pane).not.toHaveAttribute("data-spotlight");
+  const passage = editor.locator("p").nth(40);
+  await passage.click();
+  await passage.evaluate(el => el.scrollIntoView({ block: "center" }));
+  await pane.evaluate(el => { el.scrollTop += 140; });
+  expect(await distanceFromCenter(passage)).toBeGreaterThan(100);
+  await page.keyboard.insertText("!");
+  await expect.poll(() => distanceFromCenter(passage)).toBeLessThan(5);
+  await expect(passage).toContainText("!");
 });

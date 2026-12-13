@@ -5,7 +5,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { MenuCheckboxItem, MenuContent, MenuRoot, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import type { useFocusMode } from "./use-focus-mode";
 
-export function FocusSettings({ focus }: { focus: ReturnType<typeof useFocusMode> }) {
+export function FocusSettings({ focus, writingTools }: { writingTools: boolean; focus: ReturnType<typeof useFocusMode> }) {
   return (
     <MenuRoot>
       <MenuTrigger aria-label="Focus settings" title="Focus settings" className={buttonClasses({ variant: "ghost", icon: true, className: "max-lg:size-11" })}>
@@ -25,6 +25,15 @@ export function FocusSettings({ focus }: { focus: ReturnType<typeof useFocusMode
         <MenuCheckboxItem closeOnClick={false} checked={focus.pinned} onCheckedChange={focus.setPinned}>
           Always show toolbar
         </MenuCheckboxItem>
+        {writingTools && <>
+          <MenuSeparator />
+          <MenuCheckboxItem closeOnClick={false} checked={focus.spotlight} onCheckedChange={focus.setSpotlight}>
+            Paragraph spotlight
+          </MenuCheckboxItem>
+          <MenuCheckboxItem closeOnClick={false} checked={focus.typewriter} onCheckedChange={focus.setTypewriter}>
+            Typewriter scrolling
+          </MenuCheckboxItem>
+        </>}
       </MenuContent>
     </MenuRoot>
   );

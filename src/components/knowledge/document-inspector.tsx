@@ -545,6 +545,8 @@ export function DocumentDetailClient({
       <DocumentPane
         contentRef={contentRef}
         focusMode={focus.active}
+        spotlight={canEditPage && focus.spotlight}
+        typewriter={canEditPage && focus.typewriter}
         outline={outline.length ? <OutlineRail entries={outline} activeSlug={activeSlug} /> : null}
         inspectorOpen={inspectorOpen}
         inspector={<DocumentInspector open={inspectorOpen} onOpenChange={(open) => setInspectorOpen?.(open)} data={inspectorData} outline={outline} activeSlug={activeSlug} requestedTab={requestedTab} onKeepVersion={onKeepVersion} />}
@@ -553,6 +555,7 @@ export function DocumentDetailClient({
             titleControl={titleControl}
             editorActions={editorActions}
             focusMode={focus}
+            writingTools={canEditPage}
             editHint={editHint}
             wordCount={wordCount}
             readOnlyReason={shownReason}

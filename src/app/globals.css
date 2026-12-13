@@ -1499,3 +1499,14 @@ body:has([data-focused-reading]) [data-workspace-topbar],
 .kh-document-pane[data-focused-reading]:has([data-focus-relaxed]) article :is(p, li) {
   line-height: 2;
 }
+
+/* Selection and keyboard focus both belong to the editor. Reading, selecting
+   text and opening a menu should restore the surrounding text immediately. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  [data-spotlight] .ProseMirror:focus:has(> .kh-current-passage) > :not(.kh-current-passage):not(:hover) {
+    opacity: 0.56;
+  }
+}
+[data-typewriter] .kh-reading-column[data-press-below] {
+  padding-bottom: 50vh;
+}

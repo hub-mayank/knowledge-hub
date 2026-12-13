@@ -24,6 +24,8 @@ function readingAnchor(pane: HTMLElement) {
 }
 
 export function useFocusMode(ref: RefObject<HTMLDivElement | null>, documentId: string) {
+  const [spotlight, setSpotlight] = usePersistedJson("kh.focus.spotlight", false, isBoolean);
+  const [typewriter, setTypewriter] = usePersistedJson("kh.focus.typewriter", false, isBoolean);
   const [narrow, setNarrow] = usePersistedJson("kh.focus.narrow", false, isBoolean);
   const [relaxed, setRelaxed] = usePersistedJson("kh.focus.relaxed", false, isBoolean);
   const [pinned, setPinned] = usePersistedJson("kh.focus.pinned", false, isBoolean);
@@ -104,6 +106,7 @@ export function useFocusMode(ref: RefObject<HTMLDivElement | null>, documentId: 
     };
   }, [active, ref, toggle]);
   return {
+    spotlight, setSpotlight, typewriter, setTypewriter,
     active, toggle, remember, setRemember, pinned, setPinned, narrow, relaxed,
     setNarrow(value: boolean) { prepareLayout(); setNarrow(value); },
     setRelaxed(value: boolean) { prepareLayout(); setRelaxed(value); },

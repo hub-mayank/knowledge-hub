@@ -35,6 +35,7 @@ export function DocumentHeader({
   titleControl,
   editorActions,
   focusMode,
+  writingTools = false,
   editHint,
   wordCount,
   showFullWidth = true,
@@ -51,6 +52,7 @@ export function DocumentHeader({
   beforeTitle?: ReactNode;
   /** The editor's own: its save status and the Markdown toggle, before Share. */
   editorActions?: ReactNode;
+  writingTools?: boolean;
   focusMode?: ReturnType<typeof useFocusMode>;
   /** A first-visit cue that the text itself is the editor; kept in the metadata row, not the article. */
   editHint?: ReactNode;
@@ -109,7 +111,7 @@ export function DocumentHeader({
           : <DocumentBreadcrumb segments={breadcrumb} />}
         <div className="flex shrink-0 items-center gap-1">
           {editorActions}
-          {focusMode?.active && <FocusSettings focus={focusMode} />}
+          {focusMode?.active && <FocusSettings focus={focusMode} writingTools={writingTools} />}
           {!focusMode?.active && <>
           {onShareClick ? (
             <Tooltip label="Share link…">

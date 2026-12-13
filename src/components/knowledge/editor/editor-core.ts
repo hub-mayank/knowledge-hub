@@ -8,6 +8,7 @@ import { Plugin, Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $ctx, $prose, getMarkdown, replaceAll } from "@milkdown/kit/utils";
 import { detailsPlugins, detailsRemark } from "./details-node";
+import { focusWriting } from "./focus-writing";
 import { readerHints } from "./reader-hints";
 import { codeBlockBackspace, liftAtDocumentStart, liftFirstListItem, liftListItemOverNested } from "./block-backspace";
 import { flipNearestDetails, handleDetailsDeleteKey, inToggleTitle } from "./details-toggle";
@@ -337,6 +338,7 @@ export async function createMarkdownEditor(options: EditorOptions): Promise<Mark
     .use(blockLinkPlugin)
     .use(pasteHtml)
     .use(notionKeys)
+    .use(focusWriting)
     .use(history)
     .use(listener)
     .use(editWatcher)
