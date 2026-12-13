@@ -1,4 +1,5 @@
 "use client";
+import { FocusNavigation } from "./focus-navigation";
 import { useFocusMode } from "./use-focus-mode";
 import { PageLockChip, type PageLock } from "./page-lock-chip";
 import {CopySourcePath} from "./copy-source-path";
@@ -283,6 +284,7 @@ function useWideInspector(): boolean {
 }
 
 export function DocumentInspector({
+  floating = false,
   open,
   onOpenChange,
   data,
@@ -291,6 +293,7 @@ export function DocumentInspector({
   requestedTab,
   onKeepVersion,
 }: {
+  floating?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   data: DocumentInspectorData;
@@ -301,7 +304,7 @@ export function DocumentInspector({
 }) {
   const wide = useWideInspector();
   if (!open) return null;
-  if (wide) {
+  if (wide && !floating) {
     return (
       <aside
         aria-label="Document details"
@@ -413,14 +416,15 @@ export function DocumentDetailClient({
   const activeSlug = useActiveHeading(outline.map((entry) => entry.slug), contentRef);
   const [requestedTab, setRequestedTab] = useState<RequestedInspectorTab | null>(null);
   const focus = useFocusMode(contentRef, inspectorData.documentId);
-  const inspectorOpen = !focus.active && (inspector?.open ?? false);
-  const setInspectorOpen = inspector?.setOpen;
+  const [floating, setFloating] = useState(false);
+  const inspectorOpen = focus.active ? floating : inspector?.open ?? false;
+  const setInspectorOpen = focus.active ? setFloating : inspector?.setOpen;
+  useEffect(() => { if (!focus.active) setFloating(false); }, [focus.active]);
   const openInspector = useCallback(() => {
-    if (focus.active) focus.toggle();
     onInspect?.();
     setInspectorOpen?.(true);
-    window.dispatchEvent(new CustomEvent("kh:open-inspector"));
-  }, [setInspectorOpen, onInspect, focus.active, focus.toggle]);
+    if (!focus.active) window.dispatchEvent(new CustomEvent("kh:open-inspector"));
+  }, [setInspectorOpen, onInspect, focus.active]);
   const toggleInspector = useCallback(() => {
     if (inspectorOpen) {
       setInspectorOpen?.(false);
@@ -545,14 +549,17 @@ export function DocumentDetailClient({
       <DocumentPane
         contentRef={contentRef}
         focusMode={focus.active}
+        spotlight={canEditPage && focus.spotlight}
+        typewriter={canEditPage && focus.typewriter}
         outline={outline.length ? <OutlineRail entries={outline} activeSlug={activeSlug} /> : null}
-        inspectorOpen={inspectorOpen}
-        inspector={<DocumentInspector open={inspectorOpen} onOpenChange={(open) => setInspectorOpen?.(open)} data={inspectorData} outline={outline} activeSlug={activeSlug} requestedTab={requestedTab} onKeepVersion={onKeepVersion} />}
+        inspectorOpen={!focus.active && inspectorOpen}
+        inspector={<DocumentInspector floating={focus.active} open={inspectorOpen} onOpenChange={(open) => setInspectorOpen?.(open)} data={inspectorData} outline={outline} activeSlug={activeSlug} requestedTab={requestedTab} onKeepVersion={onKeepVersion} />}
       >
           <DocumentHeader
             titleControl={titleControl}
             editorActions={editorActions}
             focusMode={focus}
+            writingTools={canEditPage}
             editHint={editHint}
             wordCount={wordCount}
             readOnlyReason={shownReason}
@@ -580,6 +587,7 @@ export function DocumentDetailClient({
         {metaDrawnInArticle ? null : <OutlineDisclosure entries={outline} activeSlug={activeSlug} />}
         <DocumentMetaContext.Provider value={metaContext}>{children}</DocumentMetaContext.Provider>
       </DocumentPane>
+      {focus.active && <FocusNavigation pane={contentRef} outline={outline} activeSlug={activeSlug} words={wordCount} progress={focus.progress} />}
     </ReviewEntryProvider>
   );
 }

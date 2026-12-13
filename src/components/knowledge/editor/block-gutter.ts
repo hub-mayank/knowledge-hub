@@ -11,6 +11,7 @@ import { openBlockList } from "./slash-commands";
 import { blockKind, canTurnInto, canTurnToggleParagraphInto, headingText, deleteBlock, dispatchBlockAction, duplicateBlock, insertBlockBelow, isToggleBodyParagraph, moveBlock, siblingBlocks, topLevelBlocks, turnBlockInto, type BlockKind, type EditorBlock } from "./block-actions";
 import { chosenBlock, extendRangeTo, keepRange, rangeBlocks, setBlockRange } from "./block-range";
 import { changeListRangeIndent, deleteBlocks, duplicateBlocks, moveBlocks, sequenceOf, turnBlocks } from "./block-sequence";
+import { blockOrigin, openTransfer } from "./block-transfer";
 import { TURN_OPTIONS } from "./block-turn-options";
 
 export function icon(kind: "plus" | "grip"): SVGSVGElement {
@@ -88,7 +89,7 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
   const dragKey = new PluginKey<number[] | null>("khDraggedBlock");
   let focusControls: (() => boolean) | undefined;
   let openSearch: (() => boolean) | undefined;
-  return $prose(() => new Plugin<number[] | null>({
+  return $prose(ctx => new Plugin<number[] | null>({
     key: dragKey,
     state: {
       init: () => null,
@@ -243,6 +244,19 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
        * The grip menu's actions after Turn into, in its order. The one list the menu and the search build from (2026-12-05
        * spec, decision 7): a disabled one is drawn disabled by the menu and left out by the search.
        */
+      let dismissTransfer: (() => void) | undefined;
+      function toggleAll(open: boolean) {
+        closeMenu();
+        if (!view.editable) return;
+        const { tr, doc, selection } = view.state;
+        let caret = selection.from;
+        doc.descendants((node, pos) => {
+          if (node.type.name !== "details") return;
+          if (node.attrs.open !== open) tr.setNodeMarkup(pos, undefined, { ...node.attrs, open });
+          if (!open && caret > pos && caret < pos + node.nodeSize) caret = pos + 2;
+        });
+        dispatchBlockAction(view, tr, caret);
+      }
       function menuActions(): BlockAction[] {
         const moves = [{ label: "Move up", run: () => moveBy(-1), disabled: !canMove(-1) }, { label: "Move down", run: () => moveBy(1), disabled: !canMove(1) }];
         const duplicate = { label: "Duplicate", run: runDuplicate };
@@ -259,6 +273,23 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
             { label: "Indent", run: () => runListRangeIndent("indent"), disabled: !changeListRangeIndent(view.state, group, "indent") },
             { label: "Outdent", run: () => runListRangeIndent("outdent"), disabled: !changeListRangeIndent(view.state, group, "outdent") },
           );
+        }
+        const origin = blockOrigin(linkTo?.());
+        if (origin && view.editable && node && active !== null && sequenceAt(active)) {
+          const blocks = group ?? [{ node, pos: active }];
+          for (const action of ["Turn into page", "Move", "Copy"] as const) {
+            actions.push({
+              label: action === "Turn into page" ? action : action + " to…",
+              run: () => {
+                closeMenu();
+                dismissTransfer = openTransfer(ctx, view, blocks, origin, action);
+              },
+            });
+          }
+        }
+        if (view.editable && node?.type.name === "details") {
+          actions.push({ label: "Expand all toggles", run: () => toggleAll(true) },
+            { label: "Collapse all toggles", run: () => toggleAll(false) });
         }
         return [...actions, ...moves];
       }
@@ -804,6 +835,7 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
         if (!view.state.doc.eq(previous.doc) || !view.state.selection.eq(previous.selection)) active = selectedBlock();
         if (!toolbar.hidden || !menu.hidden || (usesTouch() && view.hasFocus())) position();
       }, destroy() {
+        dismissTransfer?.();
         destroyed = true; focusControls = undefined; openSearch = undefined; cancelAnimationFrame(frame); cancelDrag(); dom.removeEventListener("kh:block-actions", openActionsAtCaret); toolbar.remove(); menu.remove(); searchBox?.remove(); line.remove(); live.remove();
         dom.removeEventListener("mousemove", hover); dom.removeEventListener("keydown", keydown); dom.removeEventListener("mousedown", mousedown); document.removeEventListener("mouseup", release); document.removeEventListener("dragend", release); document.removeEventListener("drop", release); dom.removeEventListener("mouseleave", leave); dom.removeEventListener("focus", focus); dom.removeEventListener("blur", blur);
         document.removeEventListener("pointerdown", outside); document.removeEventListener("dragover", dragOver, true); document.removeEventListener("drop", drop, true); document.removeEventListener("dragend", cancelDrag); document.removeEventListener("dragleave", dragLeave);

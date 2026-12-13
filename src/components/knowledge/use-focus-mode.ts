@@ -24,6 +24,11 @@ function readingAnchor(pane: HTMLElement) {
 }
 
 export function useFocusMode(ref: RefObject<HTMLDivElement | null>, documentId: string) {
+  const [font, setFont] = usePersistedJson("kh.focus.font", "Default", (v): v is string => v === "Default" || v === "Serif" || v === "Mono");
+  const [size, setSize] = usePersistedJson("kh.focus.size", "Normal", (v): v is string => v === "Small" || v === "Normal" || v === "Large");
+  const [progress, setProgress] = usePersistedJson("kh.focus.progress", false, isBoolean);
+  const [spotlight, setSpotlight] = usePersistedJson("kh.focus.spotlight", false, isBoolean);
+  const [typewriter, setTypewriter] = usePersistedJson("kh.focus.typewriter", false, isBoolean);
   const [narrow, setNarrow] = usePersistedJson("kh.focus.narrow", false, isBoolean);
   const [relaxed, setRelaxed] = usePersistedJson("kh.focus.relaxed", false, isBoolean);
   const [pinned, setPinned] = usePersistedJson("kh.focus.pinned", false, isBoolean);
@@ -31,6 +36,10 @@ export function useFocusMode(ref: RefObject<HTMLDivElement | null>, documentId: 
   const [saved, save, ready] = usePersistedJson<boolean | null>(
     "kh.focus.note." + documentId, null, isBoolean,
   );
+  useLayoutEffect(() => {
+    if (ready) document.documentElement.removeAttribute("data-initial-focus");
+    return () => { document.documentElement.removeAttribute("data-initial-focus"); };
+  }, [ready]);
   const [session, setSession] = useState<{ id: string; active: boolean }>();
   const active = session?.id === documentId ? session.active : ready && saved === true;
   const remember = ready && saved !== null;
@@ -72,7 +81,7 @@ export function useFocusMode(ref: RefObject<HTMLDivElement | null>, documentId: 
   useLayoutEffect(() => {
     restore.current?.();
     restore.current = null;
-  }, [active, narrow, relaxed]);
+  }, [active, narrow, relaxed, font, size]);
   useEffect(() => {
     const remember = (event?: PointerEvent) => {
       if (event?.target instanceof Element && event.target.closest('[role="menu"],[role="dialog"]')) return;
@@ -104,6 +113,15 @@ export function useFocusMode(ref: RefObject<HTMLDivElement | null>, documentId: 
     };
   }, [active, ref, toggle]);
   return {
+    progress, setProgress, font, size,
+    changeFont(value: string) { if (value !== font) { prepareLayout(); setFont(value); } },
+    changeSize(value: string) { if (value !== size) { prepareLayout(); setSize(value); } },
+    reset() {
+      if (narrow || relaxed || font !== "Default" || size !== "Normal") prepareLayout();
+      setFont("Default"); setSize("Normal"); setProgress(false); setPinned(false);
+      setNarrow(false); setRelaxed(false); setRemember(false); setSpotlight(false); setTypewriter(false);
+    },
+    spotlight, setSpotlight, typewriter, setTypewriter,
     active, toggle, remember, setRemember, pinned, setPinned, narrow, relaxed,
     setNarrow(value: boolean) { prepareLayout(); setNarrow(value); },
     setRelaxed(value: boolean) { prepareLayout(); setRelaxed(value); },

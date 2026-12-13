@@ -35,6 +35,7 @@ export function DocumentHeader({
   titleControl,
   editorActions,
   focusMode,
+  writingTools = false,
   editHint,
   wordCount,
   showFullWidth = true,
@@ -51,6 +52,7 @@ export function DocumentHeader({
   beforeTitle?: ReactNode;
   /** The editor's own: its save status and the Markdown toggle, before Share. */
   editorActions?: ReactNode;
+  writingTools?: boolean;
   focusMode?: ReturnType<typeof useFocusMode>;
   /** A first-visit cue that the text itself is the editor; kept in the metadata row, not the article. */
   editHint?: ReactNode;
@@ -95,6 +97,7 @@ export function DocumentHeader({
           document rather than by the header's own height. */}
       <div data-focus-mode={focusMode?.active || undefined}
         data-focus-pinned={focusMode?.pinned || undefined}
+        data-focus-font={focusMode?.font} data-focus-size={focusMode?.size}
         data-focus-narrow={focusMode?.narrow || undefined}
         data-focus-relaxed={focusMode?.relaxed || undefined} data-pinned={pinned || undefined} className="z-10 bg-kh-bg lg:sticky lg:top-0">
       <div className="kh-reading-column kh-document-toolbar flex min-h-12 min-w-0 items-center justify-between gap-1 py-2 sm:gap-3">
@@ -109,7 +112,7 @@ export function DocumentHeader({
           : <DocumentBreadcrumb segments={breadcrumb} />}
         <div className="flex shrink-0 items-center gap-1">
           {editorActions}
-          {focusMode?.active && <FocusSettings focus={focusMode} />}
+          {focusMode?.active && <FocusSettings focus={focusMode} writingTools={writingTools} />}
           {!focusMode?.active && <>
           {onShareClick ? (
             <Tooltip label="Share link…">
@@ -144,6 +147,7 @@ export function DocumentHeader({
               </button>
             </Tooltip>
           ) : null}
+          </>}
           {onDetailsClick ? (
           <Tooltip label="Details" shortcut="Meta+I Control+I">
             <button
@@ -157,6 +161,7 @@ export function DocumentHeader({
             </button>
           </Tooltip>
           ) : null}
+          {!focusMode?.active && <>
           {hasActions || showFullWidth || focusMode ? (
             <MenuRoot>
               <MenuTrigger aria-label="Document actions" className={buttonClasses({ variant: "ghost", icon: true, className: hasActions || focusMode ? "" : "hidden sm:inline-flex" })}>

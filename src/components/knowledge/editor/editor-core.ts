@@ -2,12 +2,14 @@ import { Editor, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, remarkPlu
 import type { Ctx, MilkdownPlugin } from "@milkdown/kit/ctx";
 import { history } from "@milkdown/kit/plugin/history";
 import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
-import { commonmark, codeBlockSchema, hardbreakFilterNodes, imageSchema, paragraphSchema } from "@milkdown/kit/preset/commonmark";
+import { commonmark, blockquoteSchema, codeBlockSchema, hardbreakFilterNodes, imageSchema, paragraphSchema } from "@milkdown/kit/preset/commonmark";
 import { extendListItemSchemaForTask, gfm, tableSchema, wrapInTaskListInputRule } from "@milkdown/kit/preset/gfm";
 import { Plugin, Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $ctx, $prose, getMarkdown, replaceAll } from "@milkdown/kit/utils";
 import { detailsPlugins, detailsRemark } from "./details-node";
+import { focusWriting } from "./focus-writing";
+import { formatMark, configureFormatStringify } from "./format-mark";
 import { readerHints } from "./reader-hints";
 import { codeBlockBackspace, liftAtDocumentStart, liftFirstListItem, liftListItemOverNested } from "./block-backspace";
 import { flipNearestDetails, handleDetailsDeleteKey, inToggleTitle } from "./details-toggle";
@@ -20,7 +22,7 @@ import { markdownPastePlugins } from "./markdown-paste";
 import { TASK_EDITABLE_CHANGED } from "./task-checkbox";
 import { configureWikiLinkStringify, wikiLinkPlugins } from "./wiki-link";
 import { remarkBlockLinks } from "@/shared/markdown/remark-block-links";
-import { blockLinkPlugin, linkedCodeBlock, linkedListItem, linkedParagraph } from "./block-links";
+import { blockLinkPlugin, linkedQuote, linkedTable, linkedCodeBlock, linkedListItem, linkedParagraph } from "./block-links";
 
 /** The editor could not make a document of this Markdown; the caller should fall back to the source. */
 export class EditorParseError extends Error {
@@ -76,6 +78,8 @@ const safeImageSchema = imageSchema.extendSchema((previous) => (ctx) => {
 });
 const commonmarkWithLocalSchemas = commonmark.flatMap(plugin => {
   if (plugin === imageSchema[0] || plugin === imageSchema[1]) return [];
+  if (plugin === blockquoteSchema[0]) return [linkedQuote[0]];
+  if (plugin === blockquoteSchema[1]) return [linkedQuote[1]];
   if (plugin === paragraphSchema[0]) return [linkedParagraph[0]];
   if (plugin === paragraphSchema[1]) return [linkedParagraph[1]];
   if (plugin === codeBlockSchema[0]) return [linkedCodeBlock[0]];
@@ -84,7 +88,7 @@ const commonmarkWithLocalSchemas = commonmark.flatMap(plugin => {
 });
 
 const scrollableTable = tableSchema.extendSchema(previous => ctx => ({
-  ...previous(ctx),
+  ...linkedTable(previous(ctx)),
   toDOM: () => ["div", { class: "kh-markdown-table kh-editor-table", role: "region", "aria-label": "Table" }, ["table", ["tbody", 0]]],
 }));
 // Without Milkdown's `[ ] ` rule: notion-keys' own covers list items too, and asks which line it is on.
@@ -259,6 +263,7 @@ export async function createMarkdownEditor(options: EditorOptions): Promise<Mark
       // A `[[wikilink]]` is a node here, and has to be written back as it was: both halves are needed, and
       // this is the half that cannot be a plugin (the stringify options are read when the editor is built).
       configureWikiLinkStringify(ctx);
+      configureFormatStringify(ctx);
       configureCellBreakStringify(ctx);
       configureEmptyQuoteStringify(ctx);
       // Milkdown also refuses Shift+Enter in a table, where a break could only be written as a space. Here it has a writing.
@@ -333,10 +338,12 @@ export async function createMarkdownEditor(options: EditorOptions): Promise<Mark
     .use(scrollableTable)
     // In every host of the editor, not an extra: a document with a wikilink must survive being opened in it.
     .use(wikiLinkPlugins)
+    .use(formatMark)
     .use(readerHints)
     .use(blockLinkPlugin)
     .use(pasteHtml)
     .use(notionKeys)
+    .use(focusWriting)
     .use(history)
     .use(listener)
     .use(editWatcher)
