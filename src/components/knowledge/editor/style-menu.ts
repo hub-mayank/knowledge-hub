@@ -59,7 +59,7 @@ export function mountStyleMenu(view: EditorView, host: HTMLElement, row: HTMLEle
   const trigger = document.createElement("button");
   trigger.type = "button";
   trigger.textContent = "A";
-  trigger.className = buttonClasses({ variant: "ghost", size: "sm", className: "font-semibold underline decoration-kh-primary decoration-2 underline-offset-4" });
+  trigger.className = buttonClasses({ variant: "ghost", size: "sm", className: "aria-pressed:bg-kh-bg-selected aria-pressed:text-kh-text font-semibold underline decoration-kh-primary decoration-2 underline-offset-4" });
   trigger.title = "Text style";
   trigger.setAttribute("aria-label", trigger.title);
   trigger.setAttribute("aria-haspopup", "dialog");
