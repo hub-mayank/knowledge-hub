@@ -79,7 +79,10 @@ it("lists Move up for a middle block, and Comment and the heading link when the 
   const { view } = await open("Intro\n\n## Section\n\nEnd", { comment: { available: () => true, run }, linkTo: () => "/w/x/knowledge/y/z" });
   caretIn(view, "Section");
   search(view);
-  expect(labels().slice(0, 6)).toEqual(["Duplicate", "Delete", "Copy link to heading", "Comment", "Move up", "Move down"]);
+  expect(labels().slice(0, 9)).toEqual([
+    "Duplicate", "Delete", "Copy link to heading", "Comment",
+    "Turn into page", "Move to…", "Copy to…", "Move up", "Move down",
+  ]);
   // A level 2 heading is already Heading 2; the other kinds are offered.
   expect(labels()).toEqual(expect.arrayContaining(["Turn into Text", "Turn into Heading 1", "Turn into Heading 3"]));
   expect(labels()).not.toContain("Turn into Heading 2");
