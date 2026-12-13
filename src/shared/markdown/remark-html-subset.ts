@@ -1,6 +1,7 @@
 import type { Link, Nodes, Parents, Root, RootContent } from "mdast";
 import type {} from "mdast-util-to-hast";
 import { visit } from "unist-util-visit";
+import { STYLE_ATTRIBUTE, styleFromHtml } from "./inline-style";
 import { INLINE_HTML_TAG } from "./remark-known-html";
 import { decodeSummaryText, summaryHrefAllowed, summaryInner, summarySegments, type SummarySegment } from "./summary-html";
 
@@ -134,10 +135,21 @@ function detailsOpening(value: string, editing: boolean): { open: boolean; summa
   return { open: after === 14, summary: { inner: found.inner, index: lead + after + found.index } };
 }
 
+function formatTag(children: readonly RootContent[], index: number, editing = false): Tag | null {
+  const node = children[index];
+  if (node.type !== "html") return null;
+  if (node.value === "</mark>") return { name: "mark", close: true };
+  const format = styleFromHtml(node.value);
+  if (!format) return null;
+  return { name: "mark", close: false, make: inner => editing
+    ? { type: "khFormat", format, children: inner } as unknown as RootContent
+    : element("span", inner, { [STYLE_ATTRIBUTE]: format }) };
+}
+
 function inlineTag(children: readonly RootContent[], index: number): Tag | null {
   const node = children[index];
   const match = node.type === "html" ? INLINE_HTML_TAG.exec(node.value) : null;
-  if (!match) return null;
+  if (!match) return formatTag(children, index);
   const name = match[2].toLowerCase();
   return { name, close: match[1] === "/", make: (inner) => element(name, inner) };
 }
@@ -219,7 +231,10 @@ function pair(parent: Parents, read: (children: readonly RootContent[], index: n
     if (found === -1) continue;
     const { tag: opening, at } = open[found];
     open.length = found;
-    children.splice(at, index - at + 1, opening.make!(children.slice(at + 1, index)));
+    const element = opening.make!(children.slice(at + 1, index));
+    const id = children[at].data?.hProperties?.id;
+    if (opening.name === "details" && id && element.data?.hProperties) element.data.hProperties.id = id;
+    children.splice(at, index - at + 1, element);
     index = at;
   }
 }
@@ -235,7 +250,7 @@ function pair(parent: Parents, read: (children: readonly RootContent[], index: n
  * Markdown link, drawn through the existing anchor (2026-12-08 toggle title link spec, decision 3a).
  *
  * It never passes HTML on. It recognises a tag written exactly, and makes the element itself —
- * one of seven names, with no attribute from the author but a `<details>`'s `open` and the
+ * the bare tags and a strict palette span, plus a `<details>`'s `open` and the
  * `href` of an exact `<a>` inside a toggle list's summary, checked by `summaryHrefAllowed`
  * (a toggle heading's `summary` carries a class of ours). What it does not recognise it
  * leaves alone, and the renderer shows that as text, as it always has. So the worst it can do with
@@ -255,7 +270,9 @@ export function remarkHtmlSubset() {
 export function remarkDetailsSubset() {
   return (tree: Root) => {
     visit(tree, (node) => {
-      if ("children" in node && (FLOW.has(node.type) || node.data?.hName === "div")) pair(node, (children, index) => detailsTag(children, index, true));
+      if (!("children" in node)) return;
+      if (FLOW.has(node.type) || node.data?.hName === "div") pair(node, (children, index) => detailsTag(children, index, true));
+      else pair(node, (children, index) => formatTag(children, index, true));
     });
     visit(tree, node => {
       if ("children" in node && node.data?.hName === "div") {

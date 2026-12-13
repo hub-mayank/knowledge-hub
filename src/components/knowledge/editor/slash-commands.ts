@@ -8,6 +8,7 @@ import { CalendarDays, Code, Copy, Heading1, Heading2, Heading3, Info, Link2, Li
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { blockKind, canTurnInto, codeText, dispatchBlockAction, duplicateBlock, insertAfterListItem, replaceListItem, turnInto, type BlockKind } from "./block-actions";
+import { outlineSections, sections } from "./outline-sections";
 import { TURN_OPTIONS } from "./block-turn-options";
 import { detailsSkeleton, insertDetailsSkeleton, toggleHeadingSkeleton } from "./details-toggle";
 import { isoDate } from "./date-text";
@@ -38,6 +39,7 @@ const commands = [
   { id: "diagram", label: "Diagram", hint: "A Mermaid diagram", words: "mermaid flowchart chart 圖表 流程圖", aliases: ["mermaid"], group: "Blocks", Icon: Network },
   { id: "date", label: "Today's date", hint: "Writes today's date", words: "today now 日期 今天", aliases: ["date", "today"], group: "Basic blocks", Icon: CalendarDays },
   { id: "link", label: "Page link", hint: "Another page in this workspace", words: "link to page document wiki 連結 頁面", aliases: ["page"], group: "Links", Icon: Link2 },
+  { id: "toc", label: "Table of contents", hint: "Insert links to current headings", words: "目錄", aliases: ["toc"], group: "Links", Icon: List },
   { id: "duplicate", label: "Duplicate", hint: "Copy this block below", words: "複製", aliases: ["duplicate", "複製"], group: "Actions", Icon: Copy },
 ] as const;
 
@@ -210,6 +212,7 @@ export function matchingCommands(query: string, block?: ProseNode): readonly Com
   const q = query.toLowerCase().replace(/\u00a0/g, " ").trim();
   const explicitTurn = /^(?:turn(?: |$)|轉為)/.test(q);
   const available = allCommands.filter(command => {
+    if (command.id === "toc") return q === "toc" || q === "目錄" || q === "table of contents";
     if (!("target" in command)) return true;
     // Keep the existing short searches and the unfiltered menu familiar. /turn shows the full set.
     if (!explicitTurn && !originalTurnOrder.includes(command.target)) return false;
@@ -282,6 +285,18 @@ export function slashCommands(): { plugins: MilkdownPlugin[]; configure: (ctx: C
           dispatchBlockAction(view, tr, Math.min(start.pos + convertedOffset, start.end()));
         }
       }
+      return;
+    }
+    if (command.id === "toc") {
+      const { schema } = view.state;
+      const items = sections(view.state.doc).filter(h => h.depth <= 4 && h.text).slice(0, 200).map(h => {
+        const label = schema.text(h.text, [schema.marks.link.create({ href: "#" + h.slug })]);
+        return nodes.list_item.create({ listType: "bullet", label: "-" }, nodes.paragraph.create(null, label));
+      });
+      if (!items.length || trigger.item !== null || trigger.inline) return;
+      const list = nodes.bullet_list.create(null, items);
+      const tr = view.state.tr.replaceWith(trigger.pos, trigger.pos + current.nodeSize, [list, nodes.paragraph.create()]);
+      dispatchBlockAction(view, tr, trigger.pos + list.nodeSize + 1);
       return;
     }
     if (command.id === "date") {
@@ -472,7 +487,9 @@ export function slashCommands(): { plugins: MilkdownPlugin[]; configure: (ctx: C
         const state = key.getState(view.state);
         if (!view.editable || !view.hasFocus() || !state?.trigger || state.dismissed === state.trigger.from || view.composing) { close(); return; }
         const block = view.state.doc.nodeAt(state.trigger.item ?? state.trigger.pos)!;
-        const matches = matchingCommands(state.trigger.query, block);
+        const matches = matchingCommands(state.trigger.query, block).filter(command =>
+          command.id !== "toc" || (!state.trigger!.inline && state.trigger!.item === null &&
+            sections(view.state.doc).some(h => h.depth <= 4 && h.text)));
         const recent = state.trigger.query ? [] : recentCommands().filter(command => matches.includes(command));
         shown = [...recent, ...matches.filter(command => !recent.includes(command))];
         const active = Math.min(state.index, shown.length - 1);
@@ -531,7 +548,7 @@ export function slashCommands(): { plugins: MilkdownPlugin[]; configure: (ctx: C
       } };
     },
   }));
-  return { plugins: [plugin], configure(ctx) {
+  return { plugins: [plugin, outlineSections], configure(ctx) {
     ctx.update(editorViewOptionsCtx, previous => ({ ...previous, handleKeyDown(view, event) {
       if (visible && view.editable && !event.isComposing && event.keyCode !== 229 && !event.metaKey && !event.ctrlKey && !event.altKey) {
         const state = key.getState(view.state)!;
