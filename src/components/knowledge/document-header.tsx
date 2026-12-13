@@ -1,5 +1,7 @@
 "use client";
 
+import { FocusSettings } from "./focus-settings";
+import type { useFocusMode } from "./use-focus-mode";
 import Link from "next/link";
 import { type Ref, type ReactNode } from "react";
 import { Minimize2, MessageSquare, MoreHorizontal, PanelRight } from "lucide-react";
@@ -49,7 +51,7 @@ export function DocumentHeader({
   beforeTitle?: ReactNode;
   /** The editor's own: its save status and the Markdown toggle, before Share. */
   editorActions?: ReactNode;
-  focusMode?: { active: boolean; toggle: () => void };
+  focusMode?: ReturnType<typeof useFocusMode>;
   /** A first-visit cue that the text itself is the editor; kept in the metadata row, not the article. */
   editHint?: ReactNode;
   /** Words on the page, shown beside when it was updated, always, ahead of the edit hint (the hint is not drawn below `sm`, where both would wrap, and its going moves nothing); omitted where it is not counted. */
@@ -91,7 +93,10 @@ export function DocumentHeader({
           the rest of the header scrolls away. It is 48px tall, centred on the same line as the rail's and the
           explorer's first rows, so the three columns share one top edge. It sits outside <header> so that sticky is bounded by the whole
           document rather than by the header's own height. */}
-      <div data-focus-mode={focusMode?.active || undefined} data-pinned={pinned || undefined} className="z-10 bg-kh-bg lg:sticky lg:top-0">
+      <div data-focus-mode={focusMode?.active || undefined}
+        data-focus-pinned={focusMode?.pinned || undefined}
+        data-focus-narrow={focusMode?.narrow || undefined}
+        data-focus-relaxed={focusMode?.relaxed || undefined} data-pinned={pinned || undefined} className="z-10 bg-kh-bg lg:sticky lg:top-0">
       <div className="kh-reading-column kh-document-toolbar flex min-h-12 min-w-0 items-center justify-between gap-1 py-2 sm:gap-3">
         {focusMode?.active
           ? <Tooltip label="Exit focus mode" shortcut={FOCUS_MODE_SHORTCUT}>
@@ -104,6 +109,7 @@ export function DocumentHeader({
           : <DocumentBreadcrumb segments={breadcrumb} />}
         <div className="flex shrink-0 items-center gap-1">
           {editorActions}
+          {focusMode?.active && <FocusSettings focus={focusMode} />}
           {!focusMode?.active && <>
           {onShareClick ? (
             <Tooltip label="Share link…">

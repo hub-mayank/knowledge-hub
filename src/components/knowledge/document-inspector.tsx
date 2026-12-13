@@ -412,7 +412,7 @@ export function DocumentDetailClient({
   useScrollToHash(inspectorData.documentId);
   const activeSlug = useActiveHeading(outline.map((entry) => entry.slug), contentRef);
   const [requestedTab, setRequestedTab] = useState<RequestedInspectorTab | null>(null);
-  const focus = useFocusMode(contentRef);
+  const focus = useFocusMode(contentRef, inspectorData.documentId);
   const inspectorOpen = !focus.active && (inspector?.open ?? false);
   const setInspectorOpen = inspector?.setOpen;
   const openInspector = useCallback(() => {

@@ -87,3 +87,38 @@ test("focus mode restores Details and keeps save failures visible", async ({ pag
   await expect(page.locator("[data-focus-mode]")).toHaveCSS("opacity", "1");
   await expect(page.getByRole("button", { name: "Download my changes" })).toBeVisible();
 });
+
+test("reading preferences survive reload and focus memory follows only the chosen note", async ({ page }) => {
+  test.setTimeout(60_000);
+  const editor = await note(page);
+  const url = page.url();
+  const header = page.locator("[data-focus-mode]");
+  const settings = page.getByRole("button", { name: "Focus settings" });
+  const option = (name: string) => page.getByRole("menuitemcheckbox", { name });
+  await page.keyboard.press("Control+Shift+f");
+  await settings.click();
+  await option("Remember mode for this note").click();
+  await option("Narrow column").click();
+  await option("Relaxed spacing").click();
+  await option("Always show toolbar").click();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeVisible();
+  await page.reload();
+  await expect(editor).toBeEditable();
+  await expect(header).toHaveAttribute("data-focus-pinned", "true");
+  const paragraph = editor.locator("p").first();
+  await expect.poll(() => paragraph.evaluate(p => p.getBoundingClientRect().width)).toBe(620);
+  await expect.poll(() => paragraph.evaluate(p => {
+    const style = getComputedStyle(p);
+    return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+  })).toBe(2);
+  await note(page);
+  await expect(header).toHaveCount(0);
+  await page.goto(url);
+  await expect(settings).toBeVisible();
+  await page.getByRole("button", { name: "Exit focus mode" }).click();
+  await expect(header).toHaveCount(0);
+  await page.reload();
+  await expect(editor).toBeEditable();
+  await expect(header).toHaveCount(0);
+});
