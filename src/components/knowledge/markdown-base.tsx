@@ -24,7 +24,7 @@ import { remarkKnowledgeLinks, WIKILINK_ANCHOR, WIKILINK_FRAGMENT, WIKILINK_TARG
 
 /** At module scope, so a client re-render keeps each table (its sideways scroll, its focus); and without react-markdown's
  * `node`, so the hast subtree is not serialised into the RSC payload. */
-const ReaderTable = ({ children }: { children?: ReactNode }) => <MarkdownTable>{children}</MarkdownTable>;
+const ReaderTable = ({ children, id }: { children?: ReactNode; id?: string }) => <MarkdownTable id={id}>{children}</MarkdownTable>;
 
 function isExternalHref(href: string): boolean {
   return href.startsWith("http://") || href.startsWith("https://") || href.startsWith("//");

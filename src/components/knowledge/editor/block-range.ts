@@ -146,7 +146,7 @@ export function keepRange(view: EditorView, state: EditorState, tr: Transaction,
 }
 
 /** A closed clipboard slice. Each run of items keeps its source list and starts at its first copied number. */
-function clipboardSlice(doc: ProseNode, blocks: EditorBlock[]): Slice {
+export function clipboardSlice(doc: ProseNode, blocks: EditorBlock[]): Slice {
   const nodes: ProseNode[] = [];
   for (let at = 0; at < blocks.length;) {
     const block = blocks[at];

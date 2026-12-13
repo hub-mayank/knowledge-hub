@@ -14,9 +14,9 @@ export function MarkdownMark({ children }: { children?: ReactNode }) {
 }
 
 /** A disclosure. The body is the one `<div>` the plugin puts after the summary: indented, on a line of its own. */
-export function MarkdownDetails({ children, open }: { children?: ReactNode; open?: boolean }) {
+export function MarkdownDetails({ children, open, id }: { children?: ReactNode; open?: boolean; id?: string }) {
   return (
-    <details open={open} className="my-3 [&>div]:ml-1 [&>div]:border-l-2 [&>div]:border-kh-border [&>div]:pl-4">
+    <details id={id} open={open} className="my-3 [&>div]:ml-1 [&>div]:border-l-2 [&>div]:border-kh-border [&>div]:pl-4">
       {children}
     </details>
   );

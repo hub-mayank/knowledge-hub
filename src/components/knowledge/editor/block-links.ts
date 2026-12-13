@@ -1,4 +1,4 @@
-import { codeBlockSchema, paragraphSchema } from "@milkdown/kit/preset/commonmark";
+import { blockquoteSchema, codeBlockSchema, paragraphSchema } from "@milkdown/kit/preset/commonmark";
 import { extendListItemSchemaForTask } from "@milkdown/kit/preset/gfm";
 import { Plugin } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
@@ -24,6 +24,23 @@ function anchoredBlock(spec: NodeSchema, parse: NodeSchema["parseMarkdown"]["run
       },
     },
   };
+}
+
+export const linkedQuote = blockquoteSchema.extendSchema(previous => ctx =>
+  anchoredBlock(previous(ctx), (state, node, type) => {
+    state.openNode(type, { blockId: markdownId(node) }).next(node.children).closeNode();
+  }));
+
+export function linkedTable(spec: NodeSchema): NodeSchema {
+  return anchoredBlock(spec, (state, node, type) => {
+    const blockId = markdownId(node);
+    if (!blockId) return spec.parseMarkdown.runner(state, node, type);
+    // Match the GFM table schema's propagation of column alignment and header row.
+    const rows = (node.children as MarkdownNode[]).map((row, index) => ({
+      ...row, align: node.align, isHeader: index === 0,
+    }));
+    state.openNode(type, { blockId }).next(rows).closeNode();
+  });
 }
 
 export const linkedParagraph = paragraphSchema.extendSchema(previous => ctx => {
