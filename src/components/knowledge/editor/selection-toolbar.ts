@@ -25,6 +25,7 @@ import { summaryHrefAllowed } from "@/shared/markdown/summary-html";
 import { parseDocumentHref } from "@/modules/knowledge/domain/document-links";
 import { linkLookupKey } from "@/modules/knowledge/domain/link-graph";
 import type { RenderedLinks } from "../rendered-links";
+import { agentTool } from "./agent-selection";
 import { COMMENT_SHORTCUT, isCommentShortcut } from "../review-shortcut";
 
 const tooltip = tooltipFactory("khSelectionToolbar");
@@ -508,6 +509,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
           });
           commentGroup.append(commentButton);
           commentGroup.hidden = !comment?.available();
+          const destroyAgent = agentTool(editorView, ctx, buttons);
           if (comment) buttons.append(commentGroup);
           // The toolbar is one tab stop, as a toolbar is: Tab enters it, arrows move, Escape returns. The
           // buttons were all tab stops before; with a selection, Tab fell through to the next in-document
@@ -1016,6 +1018,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
               provider.update(view);
             },
             destroy: () => {
+              destroyAgent?.();
               editorView.dom.removeEventListener("keydown", captureSelectionOnTab, true);
               editorView.dom.removeEventListener("keydown", focusToolbarOnTab, true);
               element.removeEventListener("focusout", hideOnToolbarBlur);
