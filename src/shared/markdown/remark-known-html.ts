@@ -1,4 +1,5 @@
 import type { Paragraph, Root } from "mdast";
+import { styleFromHtml } from "./inline-style";
 import { SKIP, visit } from "unist-util-visit";
 
 const BR = /^<br\s*\/?>$/i;
@@ -26,7 +27,7 @@ export function isCommentHtml(value: string): boolean {
 export function htmlAsText(value: string): string {
   const html = value.trim();
   if (BR.test(html)) return " ";
-  return COMMENT.test(html) || INLINE_HTML_TAG.test(html) ? "" : value;
+  return COMMENT.test(html) || INLINE_HTML_TAG.test(html) || styleFromHtml(html) ? "" : value;
 }
 
 /**
