@@ -185,3 +185,24 @@ test("typewriter alone restores its preference and follows typing after a manual
   await expect.poll(() => distanceFromCenter(passage)).toBeLessThan(5);
   await expect(passage).toContainText("!");
 });
+
+test("a temporary Details drawer and reading preferences stay inside focus mode", async ({page}) => {
+  await page.setViewportSize({width: 1600, height: 850});
+  await note(page);
+  await page.keyboard.press("Control+Shift+f");
+  const settings = page.getByRole("button", { name: "Focus settings" });
+  await settings.click();
+  const item = (name: string) => page.getByRole("menuitemcheckbox", { name });
+  await item("Reading progress").click();
+  await item("Large text").click();
+  await page.keyboard.press("Escape");
+  const progress = page.getByRole("progressbar", { name: "Reading progress" });
+  await expect(progress).toBeVisible();
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Document details" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeVisible();
+  await settings.click();
+  await page.getByRole("menuitem", { name: "Reset to defaults" }).click();
+  await expect(progress).toHaveCount(0);
+});
