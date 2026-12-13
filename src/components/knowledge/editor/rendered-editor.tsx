@@ -62,6 +62,7 @@ export type RenderedEditorProps = {
   documentId?: string;
   /** What to open with. Later changes go in through the handle `onReady` gave. */
   markdown: string;
+  viewing?: boolean;
   editable: boolean;
   /**
    * The editor is built. `openedWith` is exactly the Markdown it was built from: `markdown` may
@@ -381,14 +382,19 @@ export function RenderedEditor(props: RenderedEditorProps) {
     }
   }, [props.reviewMarkdown, props.renderCode, wikiViews, codeViews]);
 
-  // A plain click on a link edits the text around it and never navigates, editable or not
-  // (a non-editable anchor would follow itself); ⌘/Ctrl-click follows it, as the reader's links do.
+  // Only an explicit Viewing choice changes plain clicks into navigation.
   function followLinkOnModifierClick(event: MouseEvent<HTMLDivElement>) {
     const link = (event.target as HTMLElement).closest("a");
     if (!link || link.closest("[data-kh-wiki-raw]")) return;
     event.preventDefault();
     const href = link.getAttribute("href");
     const target = href ? storedLinkTarget(href, props.links) : null;
+    if (props.viewing && href?.startsWith("#")) { window.location.hash = href; return; }
+    if (props.viewing && target && !event.metaKey && !event.ctrlKey) {
+      if (target.startsWith("/") && !target.startsWith("//")) window.location.assign(target);
+      else window.open(target, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (target && (event.metaKey || event.ctrlKey)) window.open(target, "_blank", "noopener,noreferrer");
   }
 

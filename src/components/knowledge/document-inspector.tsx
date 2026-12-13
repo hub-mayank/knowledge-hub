@@ -360,6 +360,7 @@ export function DocumentDetailClient({
   outline,
   titleControl,
   editorActions,
+  viewing = false,
   editHint,
   wordCount,
   readOnlyReason,
@@ -370,6 +371,7 @@ export function DocumentDetailClient({
 }: {
   titleControl?: ReactNode;
   editorActions?: ReactNode;
+  viewing?: boolean;
   editHint?: ReactNode;
   wordCount?: number;
   readOnlyReason?: ReactNode;
@@ -512,7 +514,7 @@ export function DocumentDetailClient({
   const shownReason = lock ? <PageLockChip lock={lock} documentId={inspectorData.documentId} title={title} canUnlock={canUnlock} /> : readOnlyReason;
   const headerActions = available.filter((action) => !headerHidden.has(action.id));
   const canEditPage =
-    !readOnly &&
+    !viewing && !readOnly &&
     confirmed &&
     access.actions.canWrite &&
     status === "ACTIVE" &&

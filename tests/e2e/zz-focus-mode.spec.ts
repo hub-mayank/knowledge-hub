@@ -206,3 +206,19 @@ test("a temporary Details drawer and reading preferences stay inside focus mode"
   await page.getByRole("menuitem", { name: "Reset to defaults" }).click();
   await expect(progress).toHaveCount(0);
 });
+
+test("Viewing keeps the same editor and works inside focus mode", async ({page}) => {
+  const editor = await note(page);
+  const passage = editor.getByText("Selected passage");
+  await passage.click({clickCount: 3});
+  const y = await passage.evaluate(el => el.getBoundingClientRect().top);
+  await page.getByRole("button", { name: "Editing mode" }).click();
+  await page.getByRole("menuitem", { name: "Viewing", exact: true }).click();
+  await expect(editor).toHaveAttribute("contenteditable", "false");
+  await expect.poll(async () => Math.abs(await passage.evaluate(el => el.getBoundingClientRect().top) - y)).toBeLessThan(3);
+  await page.keyboard.press("Control+Shift+f");
+  await page.getByRole("button", { name: "Viewing mode" }).click();
+  await page.getByRole("menuitem", { name: "Editing", exact: true }).click();
+  await expect(editor).toBeEditable();
+  await expect(page.getByRole("button", { name: "Exit focus mode" })).toBeVisible();
+});

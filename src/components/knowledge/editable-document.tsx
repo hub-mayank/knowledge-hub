@@ -12,7 +12,8 @@ import { FileCode2 } from "lucide-react";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useWorkspaceAuthorization } from "@/components/shell/use-workspace-authorization";
-import { readStored, writeStored } from "@/components/shell/use-persisted-state";
+import { ViewModeMenu } from "./view-mode-menu";
+import { readStored, writeStored, isBoolean, usePersistedJson } from "@/components/shell/use-persisted-state";
 import { governanceFailure, governanceRequest, GovernanceError, transientSaveFailure } from "@/components/workspaces/governance-error";
 import { DocumentAutosave, type DocumentContent, type SavedRevision } from "@/lib/document-autosave";
 import { mergeText } from "@/lib/merge-text";
@@ -88,6 +89,12 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   // A press that began before hydration reached no handler of ours; the browser still marks what it holds `:active`.
   const pressArea = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
+  const [mobile, setMobile] = usePersistedJson("kh.view-on-phone", false, isBoolean);
+  const [viewing, setViewing] = useState(false);
+  useLayoutEffect(() => {
+    if (!hasNewNoteDraft(detail.inspectorData.documentId) && readStored("local", "kh.view-on-phone") === "true" &&
+        window.matchMedia("(max-width: 767px)").matches) setViewing(true);
+  }, [detail.inspectorData.documentId]);
   const [source, setSource] = useState(false);
   const [failed, setFailed] = useState(false);
   const wasSource = useRef(false);
@@ -151,6 +158,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     change({ title: carryTitle(before, after, previous.title), markdown: next });
   }
   toggleSource.current = (flush = true) => {
+    if (viewing) return;
     if (flush) flushEditor();
     setSource(value => {
       // sourceRef is not the view state: it stays true after leaving so the editor can take the
@@ -480,6 +488,13 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   const dirty = !!writer?.dirty || pending.current;
   const writable = loaded && authorization.current;
   const editable = writable && !lockedOut;
+  const editing = editable && !viewing;
+  function changeView(next: boolean) {
+    if (composing.current || next === viewing) return;
+    flushEditor();
+    if (source) toggleSource.current(false);
+    setViewing(next);
+  }
   const titleHandoffPending = !ready && !source && !failed && hasNewNoteDraft(detail.inspectorData.documentId);
   const status = !loaded ? "loading" : recovery ? "recovery" : error ? "error" : writer?.status === "saving" ? "saving" : dirty ? "pending" : "saved";
   // The page below already explains the recovery in full; the header's slot stays one short word.
@@ -602,7 +617,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   }
   /** A press below the text puts the caret at its end, in a new empty paragraph (keys spec, decision 1). */
   function pressBelow(event: React.MouseEvent<HTMLDivElement>) {
-    if (event.button !== 0 || event.target !== event.currentTarget || !editable || source || failed || !ready) return;
+    if (event.button !== 0 || event.target !== event.currentTarget || !editing || source || failed || !ready) return;
     const content = pressArea.current?.querySelector(".ProseMirror");
     if (!content || event.clientY <= content.getBoundingClientRect().bottom) return;
     event.preventDefault();
@@ -667,7 +682,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
       {!ready && !source && !failed && !recovery ? standIn : null}
       <Article tabIndex={-1} data-review-document={ready && !source && !failed ? "" : undefined} hidden={source || failed || !ready}>
         {loaded && Editor && !failed && <Editor caretKey={"kh:caret:" + userId + ":" + detail.inspectorData.documentId} titleMeta onNotice={(message) => showToast({ message, tone: "danger" })} reviewMarkdown={ready && !source && !recovery ? content.markdown : undefined} renderCode={renderCode} renderCorner={renderCorner} colourCode={colourCode} links={links} workspaceId={detail.inspectorData.workspaceId} documentId={detail.inspectorData.documentId}
-          markdown={content.markdown} editable={editable && !source} onReady={(instance, openedWith) => {
+          markdown={content.markdown} viewing={viewing} editable={editing && !source} onReady={(instance, openedWith) => {
             editor.current = instance;
             if (openedWith !== queue.current!.current.markdown) instance.replaceMarkdown(queue.current!.current.markdown);
             if (standInPressed.current || pressArea.current?.querySelector(":active")) revealAfterPress.current = true;
@@ -678,7 +693,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
             queueMicrotask(() => { if (alive.current) flushRef.current(); });
           }} onMarkdown={() => { if (pending.current) flushEditor(); }} />}
       </Article>
-      {(source || failed) && <textarea ref={sourceTextarea} aria-label="Markdown" value={content.markdown} disabled={!editable}
+      {(source || failed) && <textarea ref={sourceTextarea} aria-label="Markdown" value={content.markdown} readOnly={viewing} disabled={!editable}
         spellCheck={false} autoCapitalize="off" autoCorrect="off" placeholder="Write in Markdown. Start with # to name the document."
         onChange={event => {
           const next = event.target.value;
@@ -687,10 +702,10 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
           change({ title: carryTitle(before, after, content.title), markdown: next });
         }} className={MARKDOWN_SOURCE_FIELD} />}
     </div>
-    {editable && ready && !recovery && !failed && !source && !content.markdown && (
+    {editing && ready && !recovery && !failed && !source && !content.markdown && (
       <NoteTemplates key={detail.inspectorData.documentId} userId={userId} workspaceId={detail.inspectorData.workspaceId} getEditor={() => editor.current} />
     )}
-    {editable && ready && !recovery && status === "saved" && !detail.pageIcon && detail.inspectorData.selectedRevisionNo === 1 &&
+    {editing && ready && !recovery && status === "saved" && !detail.pageIcon && detail.inspectorData.selectedRevisionNo === 1 &&
       savedRevision === revisionId && content.title === "Untitled" && !content.markdown &&
       <ArchiveEmptyNote cancel workspaceId={detail.inspectorData.workspaceId} documentId={detail.inspectorData.documentId}
         sourceId={detail.inspectorData.sourceId} revisionId={revisionId} />}
@@ -701,12 +716,15 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     contentOwnsTitle={markdownOpensWithHeading(content.markdown)}
     metaInArticle={markdownOpensWithHeading(content.markdown) && !source && !failed}
     wordCount={words}
-    editHint={showEditHint ? "Click anywhere in the text to edit." : undefined}
-    editorActions={<><AutosaveIndicator state={status} attention={attention} />{markdownToggle}</>}
-    titleControl={resolved.source !== "H1" ? <textarea ref={titleInput} name="title" aria-label="Title" value={content.title} disabled={!editable || titleHandoffPending} maxLength={512} rows={1}
+    viewing={viewing}
+    editHint={editing && showEditHint ? "Click anywhere in the text to edit." : undefined}
+    editorActions={<><AutosaveIndicator state={status} attention={attention} />
+      {editable && !recovery && <ViewModeMenu viewing={viewing} onChange={changeView} mobile={mobile} setMobile={setMobile} />}
+      {!viewing && markdownToggle}</>}
+    titleControl={resolved.source !== "H1" ? <textarea ref={titleInput} name="title" aria-label="Title" value={content.title} readOnly={viewing} disabled={!editable || titleHandoffPending} maxLength={512} rows={1}
       onChange={event => change({ ...queue.current!.current, title: event.target.value })}
       onKeyDown={event => {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        if (viewing || event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === "Enter") {
           event.preventDefault();
           if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) event.currentTarget.blur();
@@ -716,9 +734,9 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
       className="mt-2 block w-full resize-none overflow-hidden break-words border-0 bg-transparent p-0 text-page-title sm:text-document-title font-bold tracking-tight text-kh-text outline-none"
       onCompositionStart={() => { composing.current = true; writer?.pause(true); }}
       onCompositionEnd={() => { composing.current = false; writer?.pause(!editable || !!recovery); settleRef.current?.(); }} /> : undefined}>
-    <div className="kh-reading-column py-6" data-press-below={editable && !source && !failed ? "" : undefined} onMouseDown={pressBelow}>
+    <div className="kh-reading-column py-6" data-press-below={editing && !source && !failed ? "" : undefined} onMouseDown={pressBelow}>
       {personal && <ReadRevisionMarker workspaceId={detail.inspectorData.workspaceId} documentId={detail.inspectorData.documentId} revisionId={savedRevision} />}
-      {personal ? <OwnerReviewPanel documentId={detail.inspectorData.documentId} revisionId={savedRevision} markdown={content.markdown} sourceView={source || failed} prepareComment={prepareComment} commentAvailable={editable && ready && !recovery && !source && !failed} contentPending={dirty || !!recovery || source || failed || !ready}>{article}</OwnerReviewPanel> : article}
+      {personal ? <OwnerReviewPanel documentId={detail.inspectorData.documentId} revisionId={savedRevision} markdown={content.markdown} sourceView={source || failed} prepareComment={prepareComment} commentAvailable={editing && ready && !recovery && !source && !failed} contentPending={dirty || !!recovery || source || failed || !ready}>{article}</OwnerReviewPanel> : article}
       {backlinks}
     </div>
     <ConfirmDialog open={discarding} onOpenChange={setDiscarding} title="Discard your unsaved changes?"
