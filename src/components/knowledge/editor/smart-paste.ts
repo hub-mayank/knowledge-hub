@@ -36,7 +36,7 @@ function replacePaste(view: EditorView, before: EditorState, desired: Transactio
   view.dispatch(closeHistory(view.state.tr));
 }
 
-function showChoices(view: EditorView, before: EditorState, text: string, address: string | null, time: number) {
+function showChoices(view: EditorView, before: EditorState, text: string, address: string | null, time: number, onClose: () => void) {
   const pasted = view.state;
   const { schema, tr } = before;
   const { nodes } = schema;
@@ -52,7 +52,7 @@ function showChoices(view: EditorView, before: EditorState, text: string, addres
   panel.append(heading);
   document.body.append(panel);
 
-  const close = () => { controller.abort(); panel.remove(); };
+  const close = () => { controller.abort(); panel.remove(); onClose(); };
   function place() {
     const caret = view.coordsAtPos(pasted.selection.head);
     const above = caret.bottom + 240 > window.innerHeight && caret.top > window.innerHeight / 2;
@@ -72,6 +72,7 @@ function showChoices(view: EditorView, before: EditorState, text: string, addres
       close();
       if (!view.editable || view.state.doc !== pasted.doc || !view.state.selection.eq(pasted.selection)) return;
       if (apply) replacePaste(view, before, apply(), time);
+      else view.dispatch(closeHistory(view.state.tr));
       view.focus();
     };
     panel.append(button);
@@ -108,6 +109,7 @@ function showChoices(view: EditorView, before: EditorState, text: string, addres
   document.addEventListener("pointerdown", outside, { capture: true, signal });
   document.addEventListener("focusin", outside, { capture: true, signal });
   window.addEventListener("resize", close, { signal });
+  view.dom.closest(".kh-document-pane")?.addEventListener("scroll", place, { signal });
   view.dom.addEventListener("keydown", event => {
     if (event.key === "Tab" && !event.shiftKey) {
       event.preventDefault();
@@ -117,6 +119,7 @@ function showChoices(view: EditorView, before: EditorState, text: string, addres
     }
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); }
     close();
+    view.dispatch(closeHistory(view.state.tr));
   }, { capture: true, signal });
   panel.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
@@ -125,8 +128,11 @@ function showChoices(view: EditorView, before: EditorState, text: string, addres
     close();
     view.focus();
   });
-  return () => {
-    if (!signal.aborted && (view.isDestroyed || !view.editable || view.state.doc !== pasted.doc || !view.state.selection.eq(pasted.selection))) close();
+  return {
+    close,
+    update() {
+      if (!view.editable || view.state.doc !== pasted.doc || !view.state.selection.eq(pasted.selection)) close();
+    },
   };
 }
 
@@ -134,9 +140,10 @@ function showChoices(view: EditorView, before: EditorState, text: string, addres
 // selected ranges and rich HTML keep their specialized handlers.
 export const smartPaste = (markdown: RegExp) => $prose(() => new Plugin({
   view(view) {
-    let refresh: (() => void) | undefined;
+    let menu: ReturnType<typeof showChoices> | undefined;
     let disposed = false;
     function capture(event: ClipboardEvent) {
+      menu?.close();
       const data = event.clipboardData;
       const before = view.state;
       const { selection } = before;
@@ -151,17 +158,18 @@ export const smartPaste = (markdown: RegExp) => $prose(() => new Plugin({
       view.dispatch(closeHistory(before.tr));
       queueMicrotask(() => {
         if (!disposed && event.defaultPrevented && view.state.doc !== before.doc && view.editable) {
-          refresh = showChoices(view, before, text, address, time);
+          menu?.close();
+          menu = showChoices(view, before, text, address, time, () => { menu = undefined; });
         }
       });
     }
     view.dom.addEventListener("paste", capture, true);
     return {
-      update() { refresh?.(); },
+      update() { menu?.update(); },
       destroy() {
         disposed = true;
         view.dom.removeEventListener("paste", capture, true);
-        refresh?.();
+        menu?.close();
       },
     };
   },
