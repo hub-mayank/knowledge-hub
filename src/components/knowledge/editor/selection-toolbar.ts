@@ -1,3 +1,4 @@
+import { mountStyleMenu } from "./style-menu";
 import { computePosition, flip, getOverflowAncestors, offset, shift } from "@floating-ui/dom";
 import { commandsCtx } from "@milkdown/kit/core";
 import type { Ctx, MilkdownPlugin } from "@milkdown/kit/ctx";
@@ -482,6 +483,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
             return { item, button };
           });
 
+          const closeStyleMenu = mountStyleMenu(editorView, element, buttons);
           const input = document.createElement("input");
           const commentGroup = document.createElement("div");
           commentGroup.className = "ml-1 border-l border-kh-border pl-1";
@@ -935,7 +937,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
             },
             floatingUIOptions: { middleware: [flip(() => ({ boundary: boundary(), padding: formatBarInset() })), offset(8), shift(() => ({ padding: formatBarInset() }))] },
           });
-          provider.onHide = () => { closeTurnMenu(); showButtons(); };
+          provider.onHide = () => { closeStyleMenu(); closeTurnMenu(); showButtons(); };
           // Focus leaving the toolbar for the page hides it; moving between its own buttons (or back to
           // the text) does not. The editor's blur listener cannot see this once the toolbar has focus.
           function hideOnToolbarBlur(event: FocusEvent) {
@@ -1007,6 +1009,7 @@ export function selectionToolbar(comment?: { available: () => boolean; run: (vie
               if (!view.state.selection.empty) setTurnLabel(view);
               turnButton.disabled = !view.editable;
               // The menu is for the blocks it opened over: another selection, or another document, closes it.
+              if (prevState && (!prevState.doc.eq(view.state.doc) || !prevState.selection.eq(view.state.selection))) closeStyleMenu();
               if (!turnMenu.hidden && prevState && (!prevState.doc.eq(view.state.doc) || !prevState.selection.eq(view.state.selection))) closeTurnMenu();
               for (const { item, button } of pressers) {
                 button.setAttribute("aria-pressed", String(item.active(view)));
