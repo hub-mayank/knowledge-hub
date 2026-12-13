@@ -31,7 +31,9 @@ export function applyBlockLinks(tree: Root): void {
       const child = node.children[index];
       const id = markerId(child);
       const next = node.children[index + 1];
-      if (id && (next?.type === "paragraph" || next?.type === "code")) {
+      if (id && (next?.type === "paragraph" || next?.type === "code" || next?.type === "table" ||
+        next?.type === "blockquote" || (next?.type === "html" && /^<details(?: open)?>/i.test(next.value.trim())) ||
+        next?.data?.hName === "details")) {
         node.children.splice(index, 1);
         attach(next, id);
         walk(next);

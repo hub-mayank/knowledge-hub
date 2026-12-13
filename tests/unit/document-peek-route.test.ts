@@ -6,6 +6,7 @@ const injected = vi.hoisted(() => ({
   getDocument: vi.fn(),
   getSource: vi.fn(),
   getDocumentLinks: vi.fn(),
+  listLinkTargets: vi.fn(),
   getKnowledgeExplorerModel: vi.fn(),
   getWorkspaceShellModel: vi.fn(),
 }));
@@ -13,7 +14,7 @@ vi.mock("@/server/composition", () => ({
   applicationServices: () => ({
     establishTrustedCaller: async () => ({ caller: injected.caller }),
     queries: { getDocument: injected.getDocument, getSource: injected.getSource },
-    links: { getDocumentLinks: injected.getDocumentLinks },
+    links: { getDocumentLinks: injected.getDocumentLinks, listLinkTargets: injected.listLinkTargets },
   }),
 }));
 vi.mock("@/server/knowledge-read", () => ({
@@ -31,6 +32,7 @@ beforeEach(() => {
   injected.getDocument.mockReset();
   injected.getSource.mockReset();
   injected.getDocumentLinks.mockReset();
+  injected.listLinkTargets.mockReset();
   injected.getKnowledgeExplorerModel.mockReset();
   injected.getWorkspaceShellModel.mockReset();
   injected.getKnowledgeExplorerModel.mockResolvedValue(null);
@@ -482,4 +484,22 @@ it("?brief reads the document, archived too, without the header's facts", async 
   expect(injected.getSource).toHaveBeenCalledWith(injected.caller, "s1", { includeArchived: true });
   expect(injected.getKnowledgeExplorerModel).not.toHaveBeenCalled();
   expect(injected.getWorkspaceShellModel).not.toHaveBeenCalled();
+});
+
+it.each<[boolean, string[], boolean]>([
+  [false, ["Guide"], true],
+  [false, ["Guide", "GUIDE"], false],
+  [true, ["Guide"], false],
+])("returns only paste metadata and checks ambiguity (truncated=%s, titles=%j)", async (truncated, titles, mention) => {
+  injected.getDocument.mockResolvedValue({
+    documentId: "d1", sourceId: "s1", workspaceId: "w1", status: "ACTIVE", pageIcon: "🌿",
+    currentRevision: { title: "Guide", markdown: "Body text." },
+  });
+  injected.getSource.mockResolvedValue(hubExplorer().source);
+  injected.listLinkTargets.mockResolvedValue({ truncated, targets: titles.map((title, i) => ({ title, documentId: "d" + (i + 1) })) });
+  const response = await GET(new Request("http://hub.test/api/documents/d1/peek?paste&brief"), { params: Promise.resolve({ documentId: "d1" }) });
+  expect(injected.getDocument).toHaveBeenCalledWith(injected.caller, "d1");
+  expect(injected.getSource).toHaveBeenCalledWith(injected.caller, "s1");
+  expect(injected.listLinkTargets).toHaveBeenCalledWith(injected.caller, "w1");
+  expect(await response.json()).toEqual({ documentId: "d1", sourceId: "s1", workspaceId: "w1", title: "Guide", pageIcon: "🌿", mention });
 });

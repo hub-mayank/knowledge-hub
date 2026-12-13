@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { FOCUS_MODE_SHORTCUT } from "@/components/actions/action-registry";
+import { isBoolean, usePersistedJson } from "@/components/shell/use-persisted-state";
 import { matchesShortcut } from "@/lib/shortcut-keys";
 
 // Use the visible caret when possible. Reading without a selection follows the
@@ -22,11 +23,33 @@ function readingAnchor(pane: HTMLElement) {
   }
 }
 
-export function useFocusMode(ref: RefObject<HTMLDivElement | null>) {
-  const [active, setActive] = useState(false);
+export function useFocusMode(ref: RefObject<HTMLDivElement | null>, documentId: string) {
+  const [font, setFont] = usePersistedJson("kh.focus.font", "Default", (v): v is string => v === "Default" || v === "Serif" || v === "Mono");
+  const [size, setSize] = usePersistedJson("kh.focus.size", "Normal", (v): v is string => v === "Small" || v === "Normal" || v === "Large");
+  const [progress, setProgress] = usePersistedJson("kh.focus.progress", false, isBoolean);
+  const [spotlight, setSpotlight] = usePersistedJson("kh.focus.spotlight", false, isBoolean);
+  const [typewriter, setTypewriter] = usePersistedJson("kh.focus.typewriter", false, isBoolean);
+  const [narrow, setNarrow] = usePersistedJson("kh.focus.narrow", false, isBoolean);
+  const [relaxed, setRelaxed] = usePersistedJson("kh.focus.relaxed", false, isBoolean);
+  const [pinned, setPinned] = usePersistedJson("kh.focus.pinned", false, isBoolean);
+  // null opts out. A remembered false means the reader deliberately left focus mode.
+  const [saved, save, ready] = usePersistedJson<boolean | null>(
+    "kh.focus.note." + documentId, null, isBoolean,
+  );
+  useLayoutEffect(() => {
+    if (ready) document.documentElement.removeAttribute("data-initial-focus");
+    return () => { document.documentElement.removeAttribute("data-initial-focus"); };
+  }, [ready]);
+  const [session, setSession] = useState<{ id: string; active: boolean }>();
+  const active = session?.id === documentId ? session.active : ready && saved === true;
+  const remember = ready && saved !== null;
+  const setRemember = (enabled: boolean) => {
+    setSession({ id: documentId, active });
+    save(enabled ? active : null);
+  };
   const restore = useRef<(() => void) | null>(null);
   const previousField = useRef<HTMLElement | null>(null);
-  const toggle = useCallback(() => {
+  const prepareLayout = useCallback(() => {
     const pane = ref.current;
     if (!pane) return;
     const anchor = readingAnchor(pane);
@@ -46,15 +69,19 @@ export function useFocusMode(ref: RefObject<HTMLDivElement | null>) {
       pane.removeAttribute("data-focus-switch");
       // Menus and the command palette return focus as they close.
       if (field && !window.matchMedia("(pointer: coarse)").matches) requestAnimationFrame(() => {
-        if (field.isConnected && !document.querySelector('[role="dialog"]:not([data-ending-style])')) field.focus({ preventScroll: true });
+        if (field.isConnected && !document.querySelector(':is([role="menu"],[role="dialog"]):not([data-ending-style])')) field.focus({ preventScroll: true });
       });
     };
-    setActive(value => !value);
   }, [ref]);
+  const toggle = useCallback(() => {
+    prepareLayout();
+    setSession({ id: documentId, active: !active });
+    if (remember) save(!active);
+  }, [active, documentId, prepareLayout, remember, save]);
   useLayoutEffect(() => {
     restore.current?.();
     restore.current = null;
-  }, [active]);
+  }, [active, narrow, relaxed, font, size]);
   useEffect(() => {
     const remember = (event?: PointerEvent) => {
       if (event?.target instanceof Element && event.target.closest('[role="menu"],[role="dialog"]')) return;
@@ -85,5 +112,18 @@ export function useFocusMode(ref: RefObject<HTMLDivElement | null>) {
       window.removeEventListener("kh:toggle-focus-mode", toggle);
     };
   }, [active, ref, toggle]);
-  return { active, toggle };
+  return {
+    progress, setProgress, font, size,
+    changeFont(value: string) { if (value !== font) { prepareLayout(); setFont(value); } },
+    changeSize(value: string) { if (value !== size) { prepareLayout(); setSize(value); } },
+    reset() {
+      if (narrow || relaxed || font !== "Default" || size !== "Normal") prepareLayout();
+      setFont("Default"); setSize("Normal"); setProgress(false); setPinned(false);
+      setNarrow(false); setRelaxed(false); setRemember(false); setSpotlight(false); setTypewriter(false);
+    },
+    spotlight, setSpotlight, typewriter, setTypewriter,
+    active, toggle, remember, setRemember, pinned, setPinned, narrow, relaxed,
+    setNarrow(value: boolean) { prepareLayout(); setNarrow(value); },
+    setRelaxed(value: boolean) { prepareLayout(); setRelaxed(value); },
+  };
 }

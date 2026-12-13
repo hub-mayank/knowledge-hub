@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { NONCE_HEADER } from "@/lib/content-security-policy";
 import "./globals.css";
+import "./editor-format.css";
 import { inter } from "./fonts";
 import { THEME_PRE_PAINT_SCRIPT } from "./theme-script";
 
@@ -23,6 +24,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             element React hydrates has `nonce=""` where the server wrote the value. That is the
             platform working; without this it is reported as a mismatch on every page. */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_PRE_PAINT_SCRIPT }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `
+          try {
+            const parts = location.pathname.split("/").filter(Boolean);
+            if (parts.length === 5 && parts[2] === "knowledge" && localStorage.getItem("kh.focus.note." + parts[4]) === "true")
+              document.documentElement.dataset.initialFocus = localStorage.getItem("kh.focus.narrow") === "true" ? "narrow" : "normal";
+          } catch {}
+        ` }} />
       </head>
       <body className="antialiased">{children}</body>
     </html>

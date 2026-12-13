@@ -5,6 +5,7 @@ import { Plugin, PluginKey, type EditorState } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $inputRule, $prose } from "@milkdown/kit/utils";
 import { pasteOverBlockRange, rangeBlocks } from "./block-range";
+import { smartPaste } from "./smart-paste";
 import { pasteSpreadsheet } from "./spreadsheet";
 import { FENCE_WORD } from "./code-language-memory";
 import { pasteAcrossToggleTitle, pasteBlocksIntoTitle } from "./details-node";
@@ -206,4 +207,4 @@ const markdownLinkRule = $inputRule(
     }),
 );
 
-export const markdownPastePlugins = [markdownPaste, autolinkRule, markdownLinkRule];
+export const markdownPastePlugins = [markdownPaste, autolinkRule, markdownLinkRule, smartPaste(MARKDOWN_SIGN)];
