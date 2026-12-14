@@ -50,6 +50,7 @@ export type RenderedEditorProps = {
   workspaceId: string;
   links?: RenderedLinks;
   reviewMarkdown?: string;
+  snapshotPending?: boolean;
   renderCode?: (code: string, language: string) => ReactNode;
   /**
    * The corner over a block's code: its language field and Copy (live code block spec, decision 4), given the code, its
@@ -73,7 +74,7 @@ export type RenderedEditorProps = {
   /** The editor could not be built (or made nothing of a non-empty document). */
   onFail: () => void;
   onUserEdit: () => void;
-  onMarkdown: (markdown: string) => void;
+  onMarkdown?: (markdown: string) => void;
   /** Where a failure of something the editor does beside editing is said (a page `[[` offered to create). Without it, nothing is. */
   onNotice?: (message: string) => void;
   /** Draw the page's meta line (`DocumentMetaSlot`) right under the first `#` heading, where the document opens with one. */
@@ -317,7 +318,7 @@ export function RenderedEditor(props: RenderedEditorProps) {
       ariaLabel: "Content",
       editable: latest.current.editable,
       onUserEdit: () => latest.current.onUserEdit(),
-      onMarkdown: (markdown) => latest.current.onMarkdown(markdown),
+      onMarkdown: latest.current.onMarkdown ? markdown => latest.current.onMarkdown?.(markdown) : undefined,
       allowImage: (src) => isAllowedMarkdownImageSrc(src, { origin: window.location.origin }),
       extraPlugins: [editorReviewPathsPlugin, ...(caretKey ? [$prose(() => caretMemory(caretKey))] : []), ...toolbar.plugins, ...suggest.plugins, ...slash.plugins, ...emoji.plugins, ...mention.plugins, ...(latest.current.titleMeta ? [titleMeta] : []), ...(latest.current.links ? [links] : []), ...(latest.current.renderCode ? [codes, colour, languageMemory] : []), find.plugin, gutter, mobileFormatBar, tableActions(), taskCheckbox()],
       configure: (ctx) => {
@@ -376,12 +377,28 @@ export function RenderedEditor(props: RenderedEditorProps) {
     const root = containerRef.current;
     const editor = editorRef.current;
     if (!root || !editor) return;
-    const proven = editor.action(ctx => updateEditorReviewPaths(ctx.get(editorViewCtx), props.reviewMarkdown));
-    if (proven) {
-      const frame = requestAnimationFrame(() => root.dispatchEvent(new CustomEvent("kh:review-dom-ready", { bubbles: true })));
-      return () => cancelAnimationFrame(frame);
+    const view = editor.action(ctx => ctx.get(editorViewCtx));
+    const doc = view.state.doc;
+    const large = doc.childCount >= 1000;
+    // Decorations are discarded by the first document change. Rebuilding
+    // thousands of review paths during a burst can take longer than the
+    // interval between snapshots. Explicit comment actions still prove
+    // their selection synchronously against the latest text.
+    if (props.snapshotPending) return;
+    let frame: number | undefined;
+    function refresh() {
+      if (view.isDestroyed || view.state.doc !== doc) return;
+      if (updateEditorReviewPaths(view, props.reviewMarkdown)) {
+        frame = requestAnimationFrame(() => root?.dispatchEvent(new CustomEvent("kh:review-dom-ready", { bubbles: true })));
+      }
     }
-  }, [props.reviewMarkdown, props.renderCode, wikiViews, codeViews]);
+    const timer = large ? setTimeout(refresh, 800) : undefined;
+    if (!large) refresh();
+    return () => {
+      clearTimeout(timer);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [props.reviewMarkdown, props.snapshotPending, props.renderCode, wikiViews, codeViews]);
 
   // A plain click on a link edits the text around it and never navigates, editable or not
   // (a non-editable anchor would follow itself); ⌘/Ctrl-click follows it, as the reader's links do.
