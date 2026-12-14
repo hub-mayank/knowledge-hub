@@ -54,5 +54,8 @@ export function outlineFromHeadings(headings: readonly HeadingRecord[]): Outline
 }
 
 export function extractOutline(markdown: string): OutlineEntry[] {
+  // Both ATX (#) and Setext (= or -) headings need a literal marker.
+  // Ordinary prose can skip the entire Markdown parse, even after a large paste.
+  if (!/[#=-]/.test(markdown)) return [];
   return outlineFromHeadings(collectHeadings(parseMarkdown(markdown)));
 }
