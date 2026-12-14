@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
+import { RenameImpact } from "./rename-impact";
+import { scrollToDocumentHash } from "./use-scroll-to-hash";
+import { LinkEditingContext } from "./link-editing";
 import { DocumentDetailClient } from "./document-inspector";
 import { OwnerReviewPanel } from "./owner-review-panel";
 import { AutosaveIndicator } from "./autosave-indicator";
@@ -65,6 +68,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   const initialTitle = typeof metadataTitle === "string" && metadataTitle.trim() ? metadataTitle.trim() : detail.title;
   const [content, setContent] = useState<DocumentContent>({ title: initialTitle, markdown });
   const [savedRevision, setSavedRevision] = useState(revisionId);
+  const [headingAliases, setHeadingAliases] = useState(detail.inspectorData.headingAliases);
   const [savedTitle, setSavedTitle] = useState(detail.title);
   const lastSavedTitle = useRef(detail.title);
   const [savedAt, setSavedAt] = useState(detail.updatedAt);
@@ -233,6 +237,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
         if (!live) return;
         acknowledgedRevisionNo.current = revision.revisionNo;
         setSavedRevision(revision.revisionId);
+        if (revision.headingAliases) setHeadingAliases(revision.headingAliases);
         const title = resolve(snapshot).title || "Untitled";
         // A new title is named in the tree at once, not on the next 30-second refresh, and without a refetch.
         if (title !== lastSavedTitle.current) window.dispatchEvent(new CustomEvent<DocumentRenamed>(DOCUMENT_RENAMED, { detail: { documentId: detail.inspectorData.documentId, title } }));
@@ -440,6 +445,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     applyExternalText(markdown);
     setContent(next);
     setSavedTitle(detail.title);
+    setHeadingAliases(detail.inspectorData.headingAliases);
     setSavedAt(detail.updatedAt);
     acknowledgedRevisionNo.current = detail.inspectorData.selectedRevisionNo;
     setSavedRevision(revisionId);
@@ -447,8 +453,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   const { renderCode, renderCorner, colourCode } = useCodeRendering(content.markdown);
   useEffect(() => {
     if (!ready || source || failed || !window.location.hash) return;
-    const id = decodeURIComponent(window.location.hash.slice(1));
-    document.querySelector('[role="region"][aria-label="Document content"]')?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "start" });
+    scrollToDocumentHash(headingAliases);
   }, [ready, source, failed]);
   // Source is a peer view, not a fallback: entering it puts the caret in the field, leaving it returns to the text.
   useLayoutEffect(() => {
@@ -673,6 +678,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   }
 
   const article = <>
+    <RenameImpact previous={detail.title} title={displayTitle} links={detail.inspectorData.links} />
     {editable && <EditingNotice userId={userId} documentId={detail.inspectorData.documentId} />}
     {recovery && <p role="status" className="mb-3 text-body-sm">
       This document changed while you were away. Saving is paused. Preview the draft to restore it or save a copy.
@@ -775,8 +781,20 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
       <ArchiveEmptyNote cancel workspaceId={detail.inspectorData.workspaceId} documentId={detail.inspectorData.documentId}
         sourceId={detail.inspectorData.sourceId} revisionId={revisionId} />}
   </>;
-  return <DocumentDetailClient {...detail} title={displayTitle} updatedAt={savedAt} onInspect={refreshMetadata} onKeepVersion={editable && !recovery ? keepVersion : undefined}
-    inspectorData={{ ...detail.inspectorData, revisions, selectedRevisionNo: revisions.find(item => item.id === savedRevision)?.revisionNo ?? detail.inspectorData.selectedRevisionNo }}
+  function replaceLinks(expected: string, markdown: string) {
+    if (!editable || !authorization.current || recovery || composing.current || discardingRef.current) return false;
+    flushEditor();
+    const previous = queue.current?.current;
+    if (!previous || previous.markdown !== expected) return false;
+    applyExternalText(markdown);
+    const title = carryTitle(resolve(previous), resolve({ ...previous, markdown }), previous.title);
+    change({ title, markdown });
+    return true;
+  }
+  const linkEditing = editable && !recovery && (ready || source || failed)
+    ? { markdown: content.markdown, replace: replaceLinks } : null;
+  return <LinkEditingContext.Provider value={linkEditing}><DocumentDetailClient {...detail} title={displayTitle} updatedAt={savedAt} onInspect={refreshMetadata} onKeepVersion={editable && !recovery ? keepVersion : undefined}
+    inspectorData={{ ...detail.inspectorData, headingAliases, revisions, selectedRevisionNo: revisions.find(item => item.id === savedRevision)?.revisionNo ?? detail.inspectorData.selectedRevisionNo }}
     breadcrumb={[...detail.breadcrumb.slice(0, -1), { label: displayTitle }]} outline={source || failed ? [] : outline}
     contentOwnsTitle={markdownOpensWithHeading(content.markdown)}
     metaInArticle={markdownOpensWithHeading(content.markdown) && !source && !failed}
@@ -807,5 +825,5 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     <ConfirmDialog open={discarding} onOpenChange={setDiscarding} title="Discard your unsaved changes?"
       description="Download your changes first if you want to keep them. Loading the latest version will discard the text in this editor."
       confirmLabel="Discard and load latest" cancelLabel="Keep editing" onConfirm={loadSavedVersion} />
-  </DocumentDetailClient>;
+  </DocumentDetailClient></LinkEditingContext.Provider>;
 }

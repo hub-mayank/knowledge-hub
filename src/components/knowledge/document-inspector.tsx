@@ -20,6 +20,7 @@ import { InspectorContext } from "./inspector-context";
 import { ReviewEntryProvider } from "./review-entry";
 import { useScrollRestoration } from "./use-scroll-restoration";
 import { useActiveHeading } from "./use-active-heading";
+import type { HeadingAlias } from "@/shared/markdown/heading-aliases";
 import { useScrollToHash } from "./use-scroll-to-hash";
 import { OutlineDisclosure, OutlineList, OutlineRail } from "./document-outline";
 import { DocumentMetaContext } from "./document-meta";
@@ -55,6 +56,7 @@ function revisionHref(input: {
 }
 
 export type DocumentInspectorData = {
+  headingAliases?: HeadingAlias[];
   workspaceId: string;
   workspaceName: string;
   sourceId: string;
@@ -412,7 +414,7 @@ export function DocumentDetailClient({
   const contentRef = useRef<HTMLDivElement>(null);
   // Current pages restore once their final article is ready (DocumentPosition).
   useScrollRestoration(contentRef, revisionBanner ? inspectorData.documentId + ":" + revisionBanner.viewingNo : null);
-  useScrollToHash(inspectorData.documentId);
+  useScrollToHash(inspectorData.documentId, inspectorData.headingAliases);
   const activeSlug = useActiveHeading(outline.map((entry) => entry.slug), contentRef);
   const [requestedTab, setRequestedTab] = useState<RequestedInspectorTab | null>(null);
   const focus = useFocusMode(contentRef, inspectorData.documentId);

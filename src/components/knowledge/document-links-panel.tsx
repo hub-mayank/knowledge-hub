@@ -5,6 +5,7 @@ import type { DocumentLinkView, OutgoingLinkView } from "@/modules/knowledge/app
 import { GraphCanvas } from "./graph-canvas";
 import type { GraphViewData } from "./graph-model";
 import { documentPath } from "./rendered-links";
+import { LinkEditing } from "./link-editing";
 import { LinkIndexNote } from "./link-index-note";
 
 export type LocalGraphData = {
@@ -144,6 +145,7 @@ export function DocumentLinksPanel({
     <div className="space-y-4">
       <LinkIndexNote stale={view.index.stale} />
       {localGraph ? <LocalGraph graph={localGraph} focusId={focusId} /> : null}
+      <LinkEditing view={view} />
       <section aria-label="Backlinks" data-links-section="backlinks">
         <SectionHeading count={view.backlinkTotal}>Backlinks</SectionHeading>
         {view.backlinks.length === 0 ? (
