@@ -128,7 +128,11 @@ export function useActiveHeading(slugs: readonly string[], rootRef: RefObject<HT
     resize.observe(root ?? page);
     // Reader/editor swaps and same-slug replacements keep the effect key.
     // Ignore styling changes (including the outline's own active link).
-    const changes = new MutationObserver(() => {
+    const changes = new MutationObserver(records => {
+      // Plain paragraph typing cannot change a heading's identity. Positions
+      // are read live on the next scroll even if the paragraph wraps.
+      if (records.every(record => record.type === "characterData" &&
+        !record.target.parentElement?.closest("h1,h2,h3,h4,h5,h6"))) return;
       headings = null;
       schedule();
     });

@@ -71,18 +71,22 @@ test("outline scroll callbacks across 200 headings and 800 paragraphs", async ({
       await frame();
       let elapsed = 0;
       let called = false;
-      window.requestAnimationFrame = callback => raf(time => {
-        called = true;
-        const start = performance.now();
-        callback(time);
-        elapsed += performance.now() - start;
-      });
-      try {
-        element.dispatchEvent(new Event("scroll"));
-      } finally {
-        window.requestAnimationFrame = raf;
+      // A resize or mutation can already have a frame pending. Retry that
+      // position when the scroll listeners coalesce with the pending frame.
+      for (let attempt = 0; attempt < 3 && !called; attempt++) {
+        window.requestAnimationFrame = callback => raf(time => {
+          called = true;
+          const start = performance.now();
+          callback(time);
+          elapsed += performance.now() - start;
+        });
+        try {
+          element.dispatchEvent(new Event("scroll"));
+        } finally {
+          window.requestAnimationFrame = raf;
+        }
+        await frame();
       }
-      await frame();
       if (called && i) times.push(elapsed);
     }
     return times.sort((a, b) => a - b);

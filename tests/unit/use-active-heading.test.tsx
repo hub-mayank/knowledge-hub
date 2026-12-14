@@ -45,7 +45,8 @@ async function flushFrame() {
 
 it("resolves a pane once and reads live positions only through the first unreached heading", async () => {
   const slugs = Array.from({ length: 100 }, (_, i) => 'section-' + i);
-  pane.innerHTML = '<article>' + slugs.map((slug) => `<h2 id="${slug}"></h2>`).join("") + '</article>';
+  pane.innerHTML = '<article><p>Text</p>' + slugs.map((slug) => `<h2 id="${slug}"></h2>`).join("") + '</article>';
+  const paragraph = pane.querySelector("p")!;
   const headings = pane.querySelectorAll("h2");
   const second = vi.spyOn(headings[1], "getBoundingClientRect").mockReturnValue(new DOMRect(0, 150));
   const last = vi.spyOn(headings[99], "getBoundingClientRect");
@@ -55,6 +56,8 @@ it("resolves a pane once and reads live positions only through the first unreach
   expect(active).toBe(slugs[0]);
   expect(last).not.toHaveBeenCalled();
 
+  paragraph.firstChild!.nodeValue = "Updated";
+  await Promise.resolve();
   second.mockReturnValue(new DOMRect(0, 96));
   pane.dispatchEvent(new Event("scroll"));
   await flushFrame();
