@@ -1316,3 +1316,18 @@ it("Alt-dragging a range before itself selects the copies and leaves links on th
   expect([...view.dom.children].map(node => node.classList.contains("kh-block-in-range"))).toEqual([true, true, false, false, false]);
   expect(live()).toContain("2 blocks copied");
 });
+
+it("Alt-dragging an ordered item onto another list keeps the destination numbering", async () => {
+  const { view } = await openWith("2. original\n\nDivider\n\n7. target", false);
+  caretAfter(view, "original");
+  reveal(view);
+  const [original, target] = view.dom.querySelectorAll("li");
+  original.getBoundingClientRect = () => rect(40, 80);
+  target.getBoundingClientRect = () => rect(160, 200);
+  drag("dragstart", button("Move block"));
+  drag("dragover", view.dom, 170, 150, true);
+  drag("drop", view.dom, 170, 150, true);
+  expect(view.state.doc.firstChild?.attrs.order).toBe(2);
+  expect(view.state.doc.lastChild?.attrs.order).toBe(7);
+  expect(view.state.doc.lastChild?.textContent).toBe("originaltarget");
+});
