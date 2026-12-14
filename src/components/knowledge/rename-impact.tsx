@@ -25,7 +25,7 @@ export function RenameImpact({ previous, title, links }: {
         {links.index.stale > 0 && " The link index is incomplete. Other pages may also be affected."}
       </p>
       {backlinks.length > 0 && <details className="mt-1">
-        <summary className="cursor-pointer font-medium">Review incoming links</summary>
+        <summary className="kh-focus-ring cursor-pointer font-medium">Review incoming links</summary>
         <ul className="max-h-40 overflow-auto">
           {backlinks.map(page => <li key={page.documentId}>
             <Link prefetch={false} className="underline kh-focus-ring" href={documentPath(workspaceId, page.sourceId, page.documentId)}>

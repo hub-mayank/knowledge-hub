@@ -656,14 +656,18 @@ test("Markdown source keeps the caret when another tab inserts earlier text", as
   const created = await (await page.request.post(`/api/workspaces/${workspace}/documents`, {
     data: { title: "Source merge", markdown: "First.\n\nLast." },
   })).json();
-  await surface(page, `/w/${workspace}/knowledge/${created.sourceId}/${created.documentId}`);
+  const editor = await surface(page, `/w/${workspace}/knowledge/${created.sourceId}/${created.documentId}`);
+  // Source mode follows the rendered caret. Edit the last line so the remote insertion is disjoint.
+  await editor.getByText("Last.", { exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowLeft");
   await page.getByRole("button", { name: "Markdown source" }).click();
   const source = page.getByRole("textbox", { name: "Markdown", exact: true });
   await expect(source).toBeFocused();
+  await expect(source).toHaveJSProperty("selectionStart", "First.\n\nLast".length);
   expect((await page.request.patch(`/api/documents/${created.documentId}`, {
     data: { title: "Source merge", markdown: "New.\n\nFirst.\n\nLast.", expectedCurrentRevisionId: created.revisionId },
   })).ok()).toBe(true);
-  await source.press("ArrowLeft");
   await page.keyboard.insertText(" edit");
   await saved(page);
   await expect(source).toHaveValue("New.\n\nFirst.\n\nLast edit.");
