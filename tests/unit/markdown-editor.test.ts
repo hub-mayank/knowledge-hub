@@ -240,6 +240,36 @@ describe("what counts as an edit", () => {
 });
 
 describe("output", () => {
+  it("leaves serialization to the document autosave queue when no output listener is requested", async () => {
+    const { editor, calls } = await open("Start", { onMarkdown: undefined });
+    const serialize = editor.action(ctx => {
+      const spy = vi.fn(ctx.get(serializerCtx));
+      ctx.set(serializerCtx, spy);
+      return spy;
+    });
+    for (const letter of "日本語中文") type(editor, letter);
+    await settle();
+    expect(calls.edits).toBe(5);
+    expect(serialize).not.toHaveBeenCalled();
+    expect(editor.getMarkdown()).toContain("文中語本日Start");
+    expect(serialize).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["中文", true, 13],
+    ["日本語", false, 229],
+  ] as const)("leaves candidate keys to the IME for %s", async (text, isComposing, keyCode) => {
+    const { editor, root } = await open("- [ ] " + text);
+    root.setAttribute("data-tab-stays", "");
+    const view = editor.action(ctx => ctx.get(editorViewCtx));
+    for (const key of ["Enter", "Tab", "Escape", "Backspace"]) {
+      const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, isComposing, keyCode, ctrlKey: key === "Enter" });
+      view.dom.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(editor.getMarkdown().trim()).toBe("- [ ] " + text);
+  });
+
   it("is debounced after a change, and always available right away", async () => {
     const { editor, calls } = await open("# T\n");
     type(editor, "Z");

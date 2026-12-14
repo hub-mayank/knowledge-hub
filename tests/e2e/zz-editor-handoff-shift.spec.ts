@@ -162,3 +162,50 @@ test("the outline lists the same headings on the editor page and the read-only p
     expect(editing).toEqual(reading);
   }
 });
+
+test("reloading keeps the article within two horizontal pixels through editor handoff", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const url = await createNote(page, NOTE);
+  await page.goto(url);
+  const first = page.locator('main [contenteditable="true"] > p').first();
+  await expect(first).toBeVisible(ROUND_TRIP);
+  const initial = await first.evaluate(p => p.getBoundingClientRect().left);
+  await page.addInitScript(recorder);
+  await page.route("**/_next/static/chunks/**", async route => {
+    await new Promise(resolve => setTimeout(resolve, 350));
+    await route.continue();
+  });
+  await page.reload();
+  await expect(first).toBeVisible(ROUND_TRIP);
+  const samples = await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const win = window as unknown as { __frames: { editable: boolean; blocks: { left: number; height: number }[] }[] };
+    return win.__frames.filter(frame => frame.blocks[0]?.height > 0)
+      .map(frame => ({ editable: frame.editable, left: frame.blocks[0].left }));
+  });
+  expect(samples.some(frame => !frame.editable)).toBe(true);
+  expect(samples.some(frame => frame.editable)).toBe(true);
+  expect(Math.max(...samples.map(frame => Math.abs(frame.left - initial)))).toBeLessThanOrEqual(2);
+});
+
+test("Chinese and Japanese IME keys leave the page in rendered editing mode", async ({ page }) => {
+  await page.goto(await createNote(page, "- [ ] 項目"));
+  const editor = page.locator('main [contenteditable="true"]').first();
+  await expect(editor).toBeVisible(ROUND_TRIP);
+  await editor.locator("p").first().click();
+  for (const text of ["中文", "日本語"]) {
+    await editor.dispatchEvent("compositionstart", { data: "" });
+    await page.keyboard.insertText(text);
+    const consumed = await editor.evaluate((element, composing) => {
+      return ["/", "Enter", "s"].filter(key => !element.dispatchEvent(new KeyboardEvent("keydown", {
+        key, ctrlKey: true, cancelable: true, bubbles: true, isComposing: composing, keyCode: composing ? 13 : 229,
+      })));
+    }, text === "中文");
+    expect(consumed).toEqual([]);
+    await editor.dispatchEvent("compositionend", { data: text });
+    await expect(editor).toContainText(text);
+    await expect(editor.getByRole('checkbox')).not.toBeChecked();
+  }
+});

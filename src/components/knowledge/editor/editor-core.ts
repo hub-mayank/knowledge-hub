@@ -204,7 +204,7 @@ export type EditorOptions = {  root: HTMLElement;
    * a transaction marked `addToHistory: false`) leaves no stale value behind. A `getMarkdown()` call
    * does not cancel a pending emission; the settled value still arrives once, equal to what it returned.
    */
-  onMarkdown: (markdown: string) => void;
+  onMarkdown?: (markdown: string) => void;
   allowImage: (src: string) => boolean;
   extraPlugins?: MilkdownPlugin[];
   /** Runs with the editor context while it is being configured — for the extra plugins' settings. */
@@ -273,6 +273,16 @@ export async function createMarkdownEditor(options: EditorOptions): Promise<Mark
       ctx.update(editorViewOptionsCtx, (previous) => ({
         ...previous,
         editable: () => editable,
+        handleDOMEvents: {
+          ...previous.handleDOMEvents,
+          keydown(view, event) {
+            // Returning true here skips ProseMirror keymaps without preventing
+            // native candidate selection. Process/Dead still release block ranges.
+            if ((view.composing || event.isComposing || event.keyCode === 229) &&
+                event.key !== "Process" && event.key !== "Dead") return true;
+            return previous.handleDOMEvents?.keydown?.(view, event);
+          },
+        },
         // ⌘/Ctrl Enter saves; the form handles it as the key bubbles out. ProseMirror would first
         // "exit" a code block or table on it, inserting an empty paragraph (written as `<br />`).
         // A direct prop runs before every plugin's keymap; claiming the key stops those, not the bubbling.
@@ -319,12 +329,15 @@ export async function createMarkdownEditor(options: EditorOptions): Promise<Mark
         },
       }));
       options.configure?.(ctx);
+      // Document autosave reads on its own schedule. Avoid installing a second
+      // serializer (including an extra initial serialization) for those editors.
+      if (!options.onMarkdown) return;
       ctx.get(listenerCtx).markdownUpdated((current, markdown, previous) => {
         if (markdown === previous) return;
         // The debounced emission serialises the last change the listener saw. If the
         // document has moved on by a route it does not see, that value is stale.
         if (markdown !== getMarkdown()(current)) return;
-        options.onMarkdown(markdown);
+        options.onMarkdown?.(markdown);
       });
     })
     .use(detailsRemark)
@@ -346,7 +359,7 @@ export async function createMarkdownEditor(options: EditorOptions): Promise<Mark
     .use(notionKeys)
     .use(focusWriting)
     .use(history)
-    .use(listener)
+    .use(options.onMarkdown ? [listener] : [])
     .use(editWatcher)
     .use(options.extraPlugins ?? [])
     .create();

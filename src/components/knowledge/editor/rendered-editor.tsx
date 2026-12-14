@@ -73,7 +73,7 @@ export type RenderedEditorProps = {
   /** The editor could not be built (or made nothing of a non-empty document). */
   onFail: () => void;
   onUserEdit: () => void;
-  onMarkdown: (markdown: string) => void;
+  onMarkdown?: (markdown: string) => void;
   /** Where a failure of something the editor does beside editing is said (a page `[[` offered to create). Without it, nothing is. */
   onNotice?: (message: string) => void;
   /** Draw the page's meta line (`DocumentMetaSlot`) right under the first `#` heading, where the document opens with one. */
@@ -317,7 +317,7 @@ export function RenderedEditor(props: RenderedEditorProps) {
       ariaLabel: "Content",
       editable: latest.current.editable,
       onUserEdit: () => latest.current.onUserEdit(),
-      onMarkdown: (markdown) => latest.current.onMarkdown(markdown),
+      onMarkdown: latest.current.onMarkdown ? markdown => latest.current.onMarkdown?.(markdown) : undefined,
       allowImage: (src) => isAllowedMarkdownImageSrc(src, { origin: window.location.origin }),
       extraPlugins: [editorReviewPathsPlugin, ...(caretKey ? [$prose(() => caretMemory(caretKey))] : []), ...toolbar.plugins, ...suggest.plugins, ...slash.plugins, ...emoji.plugins, ...mention.plugins, ...(latest.current.titleMeta ? [titleMeta] : []), ...(latest.current.links ? [links] : []), ...(latest.current.renderCode ? [codes, colour, languageMemory] : []), find.plugin, gutter, mobileFormatBar, tableActions(), taskCheckbox()],
       configure: (ctx) => {

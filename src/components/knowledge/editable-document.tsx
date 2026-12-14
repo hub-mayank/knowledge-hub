@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
 import { DocumentDetailClient } from "./document-inspector";
@@ -82,6 +82,8 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     router.refresh();
   }, [router]);
   const [outline, setOutline] = useState(detail.outline);
+  const [words, setWords] = useState(() => countWords(markdown));
+  const measured = useRef(markdown);
   const [ready, setReady] = useState(false);
   // A press on the stand-in finishes on the stand-in. Swapping the editor in between its down and up
   // splits them across two elements, and the browser then clicks neither: a link pressed as the page
@@ -116,6 +118,8 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   const persistent = useRef<PersistentDraft | null>(null);
   const staleDraftBase = useRef<{ revisionId: string | null } | null>(null);
   const pending = useRef(false);
+  const snapshotTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const snapshotDeadline = useRef(0);
   const composing = useRef(false);
   /** A conflict met during composition is merged once it ends: replacing the document under an IME loses the candidate. */
   const settleRef = useRef<() => void>(undefined);
@@ -159,6 +163,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   }
 
   function flushEditor() {
+    clearTimeout(snapshotTimer.current);
     if (!pending.current || !editor.current || sourceRef.current || discardingRef.current || failed) return;
     const next = editor.current.getMarkdown();
     pending.current = false;
@@ -334,7 +339,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     // newer revision when it comes back, so the next keystroke does not start from an old one. Only
     // while nothing here is unsaved: the refresh is adopted by the effect below, never over input.
     const catchUp = () => {
-      if (live && !writer.dirty && !writer.error) router.refresh();
+      if (live && !pending.current && !writer.dirty && !writer.error) router.refresh();
     };
     const saves = typeof BroadcastChannel === "function" ? new BroadcastChannel("kh:document-saved") : null;
     savesRef.current = saves;
@@ -392,9 +397,14 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     queue.current?.pause(!loaded || !authorization.current || !!recovery || composing.current);
   }, [loaded, confirmed, access.actions.canWrite, access.workspace.lifecycleState, recovery]);
   useEffect(() => {
+    // The server already supplied the initial outline. Coalesce source edits too.
+    if (content.markdown === measured.current) return;
     const timer = setTimeout(() => {
       void import("@/shared/markdown/outline").then(({ extractOutline }) => {
-        if (!cancelled) setOutline(extractOutline(content.markdown));
+        if (cancelled) return;
+        measured.current = content.markdown;
+        setWords(countWords(content.markdown));
+        setOutline(extractOutline(content.markdown));
       });
     }, 300);
     let cancelled = false;
@@ -451,7 +461,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   useEffect(() => {
     if (!loaded || failed || recovery) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || composing.current) return;
       // Same rule as the editor's own handler: a list key on the layouts where Shift-7 types "/" is
       // the editor's, not this one. (A target outside the editor is never a list key.)
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key !== "/" || event.isComposing || event.keyCode === 229) return;
@@ -548,8 +558,6 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     // Only if the tab is still ours: a page the reader has gone to may have named it already.
     return () => { if (document.title === named) document.title = app; };
   }, [displayTitle]);
-  // Counted when the Markdown changes, not on every render.
-  const words = useMemo(() => countWords(content.markdown), [content.markdown]);
   /** Enter, or ArrowDown on the last line, in the title: on to the start of the content (never a line break in the title). */
   function leaveTitle() {
     if (source || failed) {
@@ -687,13 +695,13 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     }} onBlur={() => flushEditor()} onKeyDownCapture={event => {
       // The page-level listener may have taken this key already; its preventDefault alone would not
       // stop this React capture listener.
-      if (event.defaultPrevented) return;
-      if ((event.metaKey || event.ctrlKey) && event.key === "/" && !isListKey(event) && !event.nativeEvent.isComposing && !failed) {
+      if (event.defaultPrevented || composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+      if ((event.metaKey || event.ctrlKey) && event.key === "/" && !isListKey(event) && !failed) {
         event.preventDefault();
         toggleSource.current();
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && (event.key === "s" || event.key === "Enter") && !event.nativeEvent.isComposing) {
+      if ((event.metaKey || event.ctrlKey) && (event.key === "s" || event.key === "Enter")) {
         // In a to-do, and in a toggle's title, Mod-Enter is also the editor's (it ticks the item, or opens and closes
         // the toggle: keys spec decision 4, small-keys spec decision 1): a key already prevented never reaches
         // ProseMirror's keymap, so only the save happens here.
@@ -726,10 +734,18 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
             if (standInPressed.current || pressArea.current?.querySelector(":active")) revealAfterPress.current = true;
             else setReady(true);
           }} onFail={() => setFailed(true)} onUserEdit={() => {
-            pending.current = true;
-            // ProseMirror calls this during transaction application; serialize after it has committed.
-            queueMicrotask(() => { if (alive.current) flushRef.current(); });
-          }} onMarkdown={() => { if (pending.current) flushEditor(); }} />}
+            // Signal dirty immediately, serialize once after a burst. Continuous
+            // typing still updates recovery and feeds the autosave queue every second.
+            if (!pending.current) {
+              pending.current = true;
+              snapshotDeadline.current = performance.now() + 1000;
+              queueMicrotask(() => { if (alive.current && pending.current) render(value => value + 1); });
+            }
+            clearTimeout(snapshotTimer.current);
+            snapshotTimer.current = setTimeout(() => {
+              if (alive.current && !composing.current) flushRef.current();
+            }, Math.max(0, Math.min(200, snapshotDeadline.current - performance.now())));
+          }} />}
       </Article>
       {(source || failed) && <textarea ref={sourceTextarea} aria-label="Markdown" value={content.markdown} disabled={!editable}
         spellCheck={false} autoCapitalize="off" autoCorrect="off" placeholder="Write in Markdown. Start with # to name the document."
@@ -759,7 +775,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     titleControl={resolved.source !== "H1" ? <textarea ref={titleInput} name="title" aria-label="Title" value={content.title} disabled={!editable || titleHandoffPending} maxLength={512} rows={1}
       onChange={event => change({ ...queue.current!.current, title: event.target.value })}
       onKeyDown={event => {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        if (composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         if (event.key === "Enter") {
           event.preventDefault();
           if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) event.currentTarget.blur();
