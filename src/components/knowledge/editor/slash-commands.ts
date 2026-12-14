@@ -8,7 +8,7 @@ import { CalendarDays, Code, Copy, Heading1, Heading2, Heading3, Info, Link2, Li
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { blockKind, canTurnInto, codeText, dispatchBlockAction, duplicateBlock, insertAfterListItem, replaceListItem, turnInto, type BlockKind } from "./block-actions";
-import { outlineSections, sections } from "./outline-sections";
+import { sections } from "./outline-sections";
 import { BLOCK_BY_ALT_DIGIT, TURN_OPTIONS } from "./block-turn-options";
 import { detailsSkeleton, insertDetailsSkeleton, toggleHeadingSkeleton } from "./details-toggle";
 import { isoDate } from "./date-text";
@@ -566,7 +566,7 @@ export function slashCommands(): { plugins: MilkdownPlugin[]; configure: (ctx: C
       } };
     },
   }));
-  return { plugins: [plugin, outlineSections], configure(ctx) {
+  return { plugins: [plugin], configure(ctx) {
     ctx.update(editorViewOptionsCtx, previous => ({ ...previous, handleKeyDown(view, event) {
       if (visible && view.editable && !event.isComposing && event.keyCode !== 229 && !event.metaKey && !event.ctrlKey && !event.altKey) {
         const state = key.getState(view.state)!;

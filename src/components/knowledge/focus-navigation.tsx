@@ -52,9 +52,9 @@ export function FocusNavigation({ pane, outline, activeSlug, words, progress }: 
         onClick={event => setOpen(event.detail && window.matchMedia("(hover: hover)").matches ? true : !open)}>
         <ListTree className="size-4" />
       </button>
-      <div hidden={!open} className="max-h-[50vh] w-64 max-w-[85vw] overflow-y-auto rounded-lg border border-kh-border bg-kh-bg p-3 shadow-popover">
+      {open && <div className="max-h-[50vh] w-64 max-w-[85vw] overflow-y-auto rounded-lg border border-kh-border bg-kh-bg p-3 shadow-popover">
         <OutlineList entries={outline} activeSlug={activeSlug} onNavigate={() => setOpen(false)} />
-      </div>
+      </div>}
     </nav>}
     {words !== undefined && <output tabIndex={0} aria-live="off" className="fixed bottom-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-kh-bg px-3 py-2 text-caption text-kh-text-muted opacity-0 shadow-sm hover:opacity-100 focus:opacity-100">
       {selected > 0 && selected + " selected · "}{words} words · {Math.ceil(words / 220)} min read
