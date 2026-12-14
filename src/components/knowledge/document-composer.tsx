@@ -240,6 +240,7 @@ export function DocumentComposer({
   const restoreTried = useRef(false);
   // The surface focus was last given to (null until the first focus), and whether a focus had to wait for its surface.
   const focusedMode = useRef<Mode | null>(null);
+  const returningCaret = useRef<number | null>(null);
   const focusWaited = useRef(false);
   const leaving = useRef(false);
   const arrivalGuard = useRef<number | undefined>(undefined);
@@ -344,9 +345,12 @@ export function DocumentComposer({
       return;
     }
     const textarea = textareaRef.current;
+    if (textarea && !editorFailed) {
+      const offset = first ? 0 : editorRef.current?.sourceOffset(textarea.value) ?? 0;
+      textarea.setSelectionRange(offset, offset);
+    }
     textarea?.focus();
-    if (first) textarea?.setSelectionRange(0, 0);
-  }, [hydrated, restoreChecked, showing, editorReady, sourceReady]);
+  }, [hydrated, restoreChecked, showing, editorReady, sourceReady, editorFailed]);
 
   // The Markdown text grows with its content, so the page scrolls, not a box inside it.
   useLayoutEffect(() => {
@@ -385,10 +389,15 @@ export function DocumentComposer({
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || !editorReady || showing !== "rendered" || pendingRef.current) return;
-    if (markdown === syncedRef.current) return;
     try {
-      editor.replaceMarkdown(markdown);
-      syncedRef.current = markdown;
+      if (markdown !== syncedRef.current) {
+        editor.replaceMarkdown(markdown);
+        syncedRef.current = markdown;
+      }
+      if (returningCaret.current !== null) {
+        editor.restoreSourceCaret(markdown, returningCaret.current);
+        returningCaret.current = null;
+      }
     } catch {
       handleEditorFail();
     }
@@ -560,6 +569,10 @@ export function DocumentComposer({
     // Going to the source: what is in the editor becomes `markdown` first.
     // Coming back, the effect above brings the editor up to date.
     if (showing === "rendered") flush();
+    else {
+      const field = textareaRef.current;
+      if (field) returningCaret.current = field.selectionDirection === "backward" ? field.selectionStart : field.selectionEnd;
+    }
     setMode(showing === "rendered" ? "source" : "rendered");
   }
 

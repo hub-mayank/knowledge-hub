@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { editorViewCtx } from "@milkdown/kit/core";
+import { TextSelection } from "@milkdown/kit/prose/state";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -55,6 +56,21 @@ describe("the find bar", () => {
     expect(button(bar(), "Match case").getAttribute("aria-pressed")).toBe("false");
     expect(bar().querySelector('[aria-live="polite"]')).toBeTruthy();
     expect(document.activeElement).toBe(field(bar(), "Find"));
+  });
+
+  it("offers the original selection as an optional scope for Replace all", async () => {
+    const { find, bar, view, editor } = await open("cat cat cat\n");
+    act(() => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 8))));
+    act(() => find.open({ replace: true }));
+    const toggle = button(bar(), "Find in selection");
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(find.getSnapshot().total).toBe(3);
+    act(() => toggle.click());
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(find.getSnapshot().total).toBe(1);
+    type(field(bar(), "Replace with"), "dog");
+    act(() => button(bar(), "Replace all").click());
+    expect(editor.getMarkdown()).toBe("cat dog cat\n");
   });
 
   it("says how many, which one, and when there are none", async () => {
