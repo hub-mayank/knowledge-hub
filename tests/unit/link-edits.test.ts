@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { applyLinkEdits, repairPreview, scanLinkEdits, uniqueLinkTitles } from "@/modules/knowledge/domain/link-edits";
+
+describe("link suggestions in the active note", () => {
+  it("excludes the current document, ambiguous names and invalid targets", () => {
+    const targets = ["Here", "Another", "DUP", "dup", "a/b", "x#y", "x|y", "[abc]"].map((title, index) => ({ title, documentId: String(index) }));
+    expect(uniqueLinkTitles(targets, "0")).toEqual(["Another"]);
+  });
+
+  it("chooses the longest literal name, honors boundaries and keeps original casing", () => {
+    const markdown = "Atlas Project and **atlas** plus AtlasX. C++! 中文。";
+    const { mentions } = scanLinkEdits(markdown, ["Atlas", "Atlas Project", "C++", "中文"], new Set());
+    expect(mentions.map(row => row.before)).toEqual(["Atlas Project", "atlas", "C++", "中文"]);
+    expect(applyLinkEdits(markdown, [mentions[1]])).toBe("Atlas Project and **[[Atlas|atlas]]** plus AtlasX. C++! 中文。");
+    expect(applyLinkEdits("Edited " + markdown, mentions)).toBeNull();
+  });
+
+  it("leaves links, escaped examples, embeds, images and code alone", () => {
+    const markdown = [
+      "Atlas and [[Atlas]] [[Plan|Atlas]] ![[Atlas]] \\[\\[Atlas\\]\\] [Atlas](a.md) ![Atlas](a.png) `Atlas`",
+      "", "~~~", "Atlas", "~~~",
+    ].join("\n");
+    expect(scanLinkEdits(markdown, ["Atlas"], new Set()).mentions).toEqual([{ start: 0, before: "Atlas", after: "[[Atlas]]" }]);
+  });
+
+  it("previews repeated broken links in order and preserves fragments and aliases", () => {
+    const markdown = "[[Old]] plus [[Keep]] and [[old#Details|Read]] and [Label](gone.md#part). ![[Old]] `[[Old]]`";
+    const { broken } = scanLinkEdits(markdown, [], new Set(["WIKI:old", "WIKI:keep", "PATH:gone.md"]));
+    const preview = repairPreview(broken, new Map([["PATH:gone.md", "New"], ["WIKI:old", "Atlas"]]));
+    expect(preview.map(edit => edit.before)).toEqual(["[[Old]]", "[[old#Details|Read]]", "[Label](gone.md#part)"]);
+    expect(applyLinkEdits(markdown, preview)).toBe("[[Atlas]] plus [[Keep]] and [[Atlas#Details|Read]] and [[New#part|Label]]. ![[Old]] `[[Old]]`");
+  });
+});

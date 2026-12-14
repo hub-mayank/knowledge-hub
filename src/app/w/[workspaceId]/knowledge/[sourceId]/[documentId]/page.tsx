@@ -13,6 +13,7 @@ import { BacklinksFooter } from "@/components/knowledge/backlinks-footer";
 import { renderedLinksFrom } from "@/components/knowledge/rendered-links";
 import { StatusMessage } from "@/components/ui/status-message";
 import { markdownOpensWithHeading } from "@/lib/markdown-title";
+import { readHeadingAliases } from "@/shared/markdown/heading-aliases";
 import { extractOutline } from "@/shared/markdown/outline";
 
 export default async function KnowledgeDocumentPage({
@@ -126,6 +127,7 @@ export default async function KnowledgeDocumentPage({
       view.status === "ACTIVE" && explorer?.source.status === "ACTIVE" && !isHistorical,
   });
 
+  inspectorData.headingAliases = readHeadingAliases(selectedRevision.metadata.khHeadingAliasesV1);
   const viewer = <DocumentViewer metaAfterTitle={contentOwnsTitle} view={view} selectedRevision={selectedRevision} links={linkView ? renderedLinksFrom(linkView, inspectorData.createLinks ?? {}) : undefined} />;
   if (canEdit && shell && explorer) {
     return <EditableDocument key={documentId} markdown={selectedRevision.markdown} metadata={selectedRevision.metadata}

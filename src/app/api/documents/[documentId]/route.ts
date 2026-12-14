@@ -1,3 +1,4 @@
+import { readHeadingAliases, updateHeadingAliases } from "@/shared/markdown/heading-aliases";
 import { parseUpdateDocumentInput } from "@/server/authoring-input";
 import { canonicalizeJsonObject } from "@/modules/knowledge/domain/content";
 import { workspaceHttp } from "@/server/workspace-http";
@@ -19,7 +20,13 @@ export async function PATCH(request: Request, context: DocumentRouteContext) {
     const current = await services.queries.getCurrentRevision(caller, documentId, { includeArchived: true });
     const metadata = { ...current.metadata };
     if (input.updateMetadataTitle && typeof metadata.title === "string" && metadata.title.trim()) metadata.title = input.title;
-    return services.hub.createRevision(caller, {
+    const prior = readHeadingAliases(metadata.khHeadingAliasesV1);
+    const aliases = prior || metadata.khHeadingAliasesV1 === undefined
+      ? updateHeadingAliases(current.markdown, input.markdown, prior ?? [])
+      : undefined;
+    if (aliases?.length) metadata.khHeadingAliasesV1 = aliases;
+    else if (prior?.length) delete metadata.khHeadingAliasesV1;
+    const saved = await services.hub.createRevision(caller, {
       documentId,
       ...(input.autosave ? { saveMode: "AUTOSAVE" as const } : {}),
       expectedCurrentRevisionId: input.expectedCurrentRevisionId,
@@ -27,5 +34,6 @@ export async function PATCH(request: Request, context: DocumentRouteContext) {
       markdown: input.markdown,
       metadata: canonicalizeJsonObject(metadata),
     });
+    return aliases?.length || prior?.length ? { ...saved, headingAliases: aliases } : saved;
   });
 }
