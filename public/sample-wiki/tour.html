@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Knowledge Hub · A tour in five screens</title>
-  <meta name="description" content="Explore a self-hosted Markdown workspace with linked notes, focus mode and a knowledge graph. Five screenshots, no account required.">
-  <meta property="og:image" content="tour/editor.png">
+  <title>Knowledge Hub · Three sources, one workspace</title>
+  <meta name="description" content="Explore notes, agent documents and synced Markdown folders together in one self-hosted workspace. No account required.">
+  <meta property="og:image" content="tour/sources.png">
   <link rel="icon" href="/icon.svg">
   <style>
     * { box-sizing: border-box }
@@ -25,13 +25,14 @@
     input:checked + label { background: #dfe4ff; color: #263697 }
     input:focus-visible + label, a:focus-visible { outline: 3px solid #5464d4; outline-offset: 3px }
     figure { display: none; margin: 18px 0 0 }
+    #overview:checked ~ .overview, #agent:checked ~ .agent, #folder:checked ~ .folder,
     #edit:checked ~ .edit, #focus:checked ~ .focus, #graph:checked ~ .graph,
     #dark:checked ~ .dark, #phone:checked ~ .phone { display: block }
     figure img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid #dce0f0; box-shadow: 0 16px 36px #34449212 }
     .phone img { max-width: 360px; margin: auto }
     figcaption { margin-bottom: 16px; color: #4a5168 }
     h2 { letter-spacing: -.035em; margin-bottom: 0 }
-    @media(max-width: 600px) { header, nav { gap: 12px } h1 { margin-top: 32px } fieldset { display: grid; grid-template-columns: repeat(3, 1fr) } figure { grid-column: 1 / -1 } label { text-align: center; padding: 10px 0; font-size: 14px } }
+    @media(max-width: 600px) { header, nav { gap: 12px } h1 { margin-top: 32px } fieldset { display: grid; grid-template-columns: repeat(2, 1fr) } figure { grid-column: 1 / -1 } label { text-align: center; padding: 10px 0; font-size: 14px } }
   </style>
 </head>
 <body>
@@ -40,18 +41,33 @@
     <nav><a href="https://github.com/mike840609/knowledge-hub">GitHub</a><a class="button" href="/">Open app</a></nav>
   </header>
   <main>
-    <h1>From field notes to a design decision.</h1>
-    <p>See how a research team connects interviews, experiments and review notes in a self-hosted Markdown workspace. Switch between five screenshots of a fictional project. Select any image to see it at full size.</p>
+    <h1>Three sources. One workspace.</h1>
+    <p>Explore a team's research notes, an agent's design proposal and a Markdown handbook in the same sidebar. These screenshots use fictional data. Open any image at full size.</p>
     <fieldset>
       <legend>Choose a screenshot</legend>
-      <input type="radio" id="edit" name="view" checked><label for="edit">Editor</label>
+      <input type="radio" id="overview" name="view" checked><label for="overview">Overview</label>
+      <input type="radio" id="edit" name="view"><label for="edit">Knowledge</label>
+      <input type="radio" id="agent" name="view"><label for="agent">Agent</label>
+      <input type="radio" id="folder" name="view"><label for="folder">Sync Folder</label>
       <input type="radio" id="focus" name="view"><label for="focus">Focus</label>
       <input type="radio" id="graph" name="view"><label for="graph">Graph</label>
       <input type="radio" id="dark" name="view"><label for="dark">Dark mode</label>
       <input type="radio" id="phone" name="view"><label for="phone">Mobile</label>
+      <figure class="overview">
+        <figcaption>Choose a source above to see where its documents appear in Knowledge Hub.</figcaption>
+        <a href="tour/sources.png"><img src="tour/sources.png" alt="Knowledge, Agent and Sync Folder point to Notes, Agent Documents and Synced folders in one workspace"></a>
+      </figure>
       <figure class="edit">
-        <figcaption>Turn observations into a checklist. Type <code>/</code> to add a block or <code>[[</code> to link a note.</figcaption>
+        <figcaption>Write your interview findings directly in <b>Notes</b>. Type <code>/</code> to add a block or <code>[[</code> to link a note.</figcaption>
         <a href="tour/editor.png"><img src="tour/editor.png" alt="Designing a better search, with linked field notes and a checklist of experiments"></a>
+      </figure>
+      <figure class="agent">
+        <figcaption>Send the design proposal from Claude Code or OpenCode with <code>/hub-push</code>. It appears in <b>Agent Documents</b> for review.</figcaption>
+        <a href="tour/agent.png"><img src="tour/agent.png" alt="Design review in Agent Documents with a proposal table and a revision checklist"></a>
+      </figure>
+      <figure class="folder">
+        <figcaption>Import a Markdown folder into <b>Synced folders</b>. The interview guide is read-only here. Edit the original file, then select the folder again to preview and apply changes.</figcaption>
+        <a href="tour/folder.png"><img src="tour/folder.png" alt="Read-only Interview guide from the Research handbook folder, linked from two notes"></a>
       </figure>
       <figure class="focus">
         <figcaption>Hide the sidebar and outline to concentrate on the findings. Press Esc to return to the workspace.</figcaption>

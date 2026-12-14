@@ -5,14 +5,18 @@
   "desktop": "1440x880",
   "mobile": "390x844",
   "account": "Local E2E user",
-  "dataset": "Ten fictional research notes",
+  "dataset": "Fictional research project. The overview shows five Notes, two Agent Documents and three files in a synced folder.",
   "sha256": {
-    "public/sample-wiki/tour/dark.png": "5e657014e80c438d57d1d614f421b7d20d133d7cc88059bf3823a9177fccf72c",
-    "public/sample-wiki/tour/editor.png": "e5010100158f1e867045c62541c29cb6264584e74ddd7a1944ae94138e820c42",
+    "public/sample-wiki/tour/agent.png": "d5dd9a9d1899a7053dc88ffb8717f02343ce4964163196344a1fc777cb3955ac",
+    "public/sample-wiki/tour/dark.png": "1d5a9f5762c1100e412e9495a13c9d3f9a957335816331362498af72ebf55eed",
+    "public/sample-wiki/tour/editor.png": "8ba1cd686e6500e2fccd7d18606cc5834b978a7b3aec1b37bac4c4d2a120c5e4",
     "public/sample-wiki/tour/focus.png": "e46f6f4c3dfe21cdc7b7c4a4f5e82e423a892f70408f221cf7dd68c73c28d12c",
-    "public/sample-wiki/tour/graph.png": "102d1f78d78e79c6cf69b6adf573fb4bf34c6a3d116934b1704cddcdc765624b",
+    "public/sample-wiki/tour/folder.png": "2a472b9e029004adc1cdc044347c08310a2f097e7305b1d44965e367020c5c45",
+    "public/sample-wiki/tour/graph.png": "17b50160c43a0cde1ad231cf6d499a582933e6b947efd0878dad5e52d5569a00",
     "public/sample-wiki/tour/phone.png": "e9147b4a59b6c7259d943ea6e347786cd73a132790b7b68fa372d496a72c802c",
-    "docs/images/blocks-and-links.gif": "3be984b8446f80275f2308b8055d5b8c87c2aad5c18c042bbe5b701383f9e534",
-    "docs/images/social-preview.png": "ec102d922c00a14edb764b4bf4c588240731790b628edbf3056bd824b43d9f01"
+    "public/sample-wiki/tour/sources.png": "57d8ae3df1572dfdb6a1294eea968c9641b769a21490e88387bd5fa7b64906b0",
+    "docs/images/sources-zh.png": "5616f30a54ed75ea076c956905a6095ab5304d3a49547f648f1a102863490cfd",
+    "docs/images/social-preview.png": "af15496daf7afb35c390c3154b8684bff4b8c7157dde0277f4ebe1250c7ccb09",
+    "docs/images/blocks-and-links.gif": "3be984b8446f80275f2308b8055d5b8c87c2aad5c18c042bbe5b701383f9e534"
   }
 }

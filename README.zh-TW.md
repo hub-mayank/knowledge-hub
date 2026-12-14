@@ -1,15 +1,10 @@
 <div align="center">
 
-<h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
-    <img src="docs/images/banner-light.svg" alt="Knowledge Hub：連結並分享你的 Markdown 筆記" width="100%">
-  </picture>
-</h1>
+<h1>Knowledge Hub</h1>
 
-**給人與 AI Agent 一起使用的 Markdown 知識庫，支援自行部署。**
+**三種知識來源，一個可自行部署的 Markdown 知識庫。**
 
-用 Notion 風格的區塊編輯器寫作，像在 Obsidian 一樣追蹤反向連結，隨時將筆記匯出成 Markdown。
+把自己寫的筆記、AI Agent 推送的文件和既有資料夾放在一起搜尋、連結與分享。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/mike840609/knowledge-hub/phase2-dev-gate.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/mike840609/knowledge-hub/actions/workflows/phase2-dev-gate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
@@ -20,18 +15,20 @@
 
 [**免登入導覽**](https://knowledge-hub-pied.vercel.app/sample-wiki/tour.html) · [線上試用（需登入）](https://knowledge-hub-pied.vercel.app/) · [快速開始](#快速開始) · [自行部署](#部署) · [文件](#文件)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/sample-wiki/tour/dark.png">
-  <img src="public/sample-wiki/tour/editor.png" width="100%" alt="研究筆記、文件連結、任務清單與頁內大綱">
-</picture>
+<img src="docs/images/sources-zh.png" width="100%" alt="Knowledge 對應 Notes，Agent 對應 Agent Documents，Sync Folder 對應 Synced folders">
 
 </div>
 
+| 知識來源 | 如何加入同一個研究專案 |
+| --- | --- |
+| [**Knowledge**](public/sample-wiki/tour/editor.png) | 在 **Notes** 記錄訪談發現，用區塊編輯器或 Markdown 原始碼整理筆記。 |
+| [**Agent**](public/sample-wiki/tour/agent.png) | 從 Claude Code 或 OpenCode 執行 `/hub-push`，將設計提案送到 **Agent Documents**。 |
+| [**Sync Folder**](public/sample-wiki/tour/folder.png) | 匯入現有 Markdown 資料夾，訪談指南會出現在 **Synced folders**。在原始檔修改後，重新選取資料夾、預覽並套用更新。 |
+
 ## 特色
 
-- **寫作與修改**　用斜線指令插入區塊、切換 Markdown 原始碼，或進入專注模式，選擇段落聚焦與打字機捲動。
-- **連結筆記**　輸入 `[[` 連結文件，沿著反向連結或知識圖譜找回相關想法。
-- **匯入自己的檔案**　匯入 Markdown 資料夾或 LLM Wiki 前先預覽。同步筆記在網站中唯讀，修改原始檔後再次匯入即可檢視差異。
+- **寫作與修改**　用 Notion 風格的斜線指令插入區塊、切換 Markdown 原始碼，或進入專注模式，選擇段落聚焦與打字機捲動。
+- **連結筆記**　輸入 `[[` 連結文件，像在 Obsidian 一樣沿著反向連結或知識圖譜找回相關想法。
 - **分享與討論**　建立可撤銷的唯讀連結。站台開啟留言後，讀者能針對個別段落討論。
 
 ## 介面預覽

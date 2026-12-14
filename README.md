@@ -1,15 +1,10 @@
 <div align="center">
 
-<h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
-    <img src="docs/images/banner-light.svg" alt="Knowledge Hub — Markdown notes, connected and shared." width="100%">
-  </picture>
-</h1>
+<h1>Knowledge Hub</h1>
 
-**A self-hosted Markdown knowledge base for people and AI agents.**
+**Three ways to build a self-hosted Markdown knowledge base.**
 
-Write with Notion-style blocks, follow backlinks like in Obsidian, and export your notes as Markdown.
+Write notes, bring in documents from AI agents and sync existing folders. Search, link and share them in one workspace.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/mike840609/knowledge-hub/phase2-dev-gate.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/mike840609/knowledge-hub/actions/workflows/phase2-dev-gate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
@@ -20,18 +15,20 @@ Write with Notion-style blocks, follow backlinks like in Obsidian, and export yo
 
 [**Take a tour**](https://knowledge-hub-pied.vercel.app/sample-wiki/tour.html) · [Live demo (sign-in)](https://knowledge-hub-pied.vercel.app/) · [Quick start](#quick-start) · [Self-host](#deployment) · [Docs](#documentation)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/sample-wiki/tour/dark.png">
-  <img src="public/sample-wiki/tour/editor.png" width="100%" alt="Search research with linked notes, a checklist and a live outline">
-</picture>
+<img src="public/sample-wiki/tour/sources.png" width="100%" alt="Knowledge maps to Notes, Agent to Agent Documents, and Sync Folder to Synced folders in the same sidebar">
 
 </div>
 
+| Source | How it fits into a research project |
+| --- | --- |
+| [**Knowledge**](public/sample-wiki/tour/editor.png) | Capture interview findings in **Notes** using the block editor or Markdown source. |
+| [**Agent**](public/sample-wiki/tour/agent.png) | Run `/hub-push` in Claude Code or OpenCode to send a design proposal to **Agent Documents**. |
+| [**Sync Folder**](public/sample-wiki/tour/folder.png) | Import a Markdown handbook into **Synced folders**. Edit the original files, then select the folder again to preview and apply updates. |
+
 ## Highlights
 
-- **Write and revise.** Use slash commands, switch to Markdown source, or enter focus mode with optional paragraph highlighting and typewriter scrolling.
-- **Connect your notes.** Type `[[` to link a document. Follow backlinks or explore the graph to find a related idea.
-- **Bring your files.** Preview a Markdown folder or LLM Wiki before importing it. Synced notes stay read-only. Edit their files and import again to review changes.
+- **Write and revise.** Use Notion-style slash commands, switch to Markdown source, or enter focus mode with optional paragraph highlighting and typewriter scrolling.
+- **Connect your notes.** Type `[[` to link a document. Follow Obsidian-style backlinks or explore the graph to find a related idea.
 - **Discuss a passage.** Send a revocable read-only link. When review writes are enabled, readers can discuss individual passages.
 
 ## Screenshots
