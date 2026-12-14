@@ -1,4 +1,4 @@
-import { Editor, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, remarkPluginsCtx, remarkStringifyOptionsCtx, rootCtx } from "@milkdown/kit/core";
+import { Editor, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, remarkCtx, remarkPluginsCtx, remarkStringifyOptionsCtx, rootCtx } from "@milkdown/kit/core";
 import type { Ctx, MilkdownPlugin } from "@milkdown/kit/ctx";
 import { history } from "@milkdown/kit/plugin/history";
 import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
@@ -7,6 +7,7 @@ import { extendListItemSchemaForTask, gfm, tableSchema, wrapInTaskListInputRule 
 import { Plugin, Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $ctx, $prose, getMarkdown, replaceAll } from "@milkdown/kit/utils";
+import { sourceCaret } from "./source-caret";
 import { mergeSelection } from "./merge-selection";
 import { detailsPlugins, detailsRemark } from "./details-node";
 import { focusWriting } from "./focus-writing";
@@ -214,6 +215,8 @@ export type EditorOptions = {  root: HTMLElement;
 export type MarkdownEditor = {
   /** The document as Markdown right now, without waiting for the debounce (a pending `onMarkdown` still arrives once, with the same value). */
   getMarkdown: () => string;
+  sourceOffset: (markdown: string) => number;
+  restoreSourceCaret: (markdown: string, offset: number) => void;
   /**
    * Replaces the whole document. Emits no `onUserEdit` and no `onMarkdown` — not even for an edit still waiting out its debounce — and clears the undo history.
    * Throws `EditorParseError` when non-empty Markdown comes out as nothing (the open path's rule); the editor then holds that empty document and should be discarded.
@@ -381,6 +384,16 @@ export async function createMarkdownEditor(options: EditorOptions): Promise<Mark
 
   return {
     getMarkdown: () => editor.action(getMarkdown()),
+    sourceOffset: markdown => editor.action(ctx => {
+      const { doc, selection } = ctx.get(editorViewCtx).state;
+      return sourceCaret(doc, markdown, ctx.get(remarkCtx).parse(markdown), "editor", selection.head);
+    }),
+    restoreSourceCaret: (markdown, offset) => editor.action(ctx => {
+      const view = ctx.get(editorViewCtx);
+      const { doc, tr } = view.state;
+      const pos = sourceCaret(doc, markdown, ctx.get(remarkCtx).parse(markdown), "source", offset);
+      view.dispatch(tr.setSelection(Selection.near(doc.resolve(pos))).setMeta("addToHistory", false).scrollIntoView());
+    }),
     replaceMarkdown: (markdown, { preserveTrailingInput, preserveSelection } = {}) => {
       const previous = preserveSelection ? editor.action(ctx => {
         const view = ctx.get(editorViewCtx);

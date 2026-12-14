@@ -130,7 +130,7 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
       const dom = view.dom;
       const toolbar = document.createElement("div"); toolbar.className = "kh-block-gutter"; toolbar.hidden = true; toolbar.setAttribute("role", "group"); toolbar.setAttribute("aria-label", "Block actions");
       const add = document.createElement("button"); add.type = "button"; add.setAttribute("aria-label", "Add block below"); add.title = "Add block below (Alt+F10 for block actions)"; add.appendChild(icon("plus"));
-      const grip = document.createElement("button"); grip.type = "button"; grip.draggable = true; grip.setAttribute("aria-label", "Move block"); grip.title = "Drag to move. Click for block actions."; grip.setAttribute("aria-haspopup", "menu"); grip.setAttribute("aria-expanded", "false"); grip.appendChild(icon("grip"));
+      const grip = document.createElement("button"); grip.type = "button"; grip.draggable = true; grip.setAttribute("aria-label", "Move block"); grip.title = "Drag to move. Alt-drag to copy. Click for block actions."; grip.setAttribute("aria-haspopup", "menu"); grip.setAttribute("aria-expanded", "false"); grip.appendChild(icon("grip"));
       toolbar.append(add, grip);
       const menu = document.createElement("div"); menu.className = "kh-block-move-menu"; menu.hidden = true; menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", "Block actions");
       let menuMode: "main" | "turn" = "main";
@@ -434,7 +434,7 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
         add.setAttribute("aria-label", bodyParagraph ? "Add paragraph below" : "Add block below");
         add.title = bodyParagraph ? "Add paragraph below" : "Add block below (Alt+F10 for block actions)";
         grip.draggable = !bodyParagraph;
-        grip.title = bodyParagraph ? "Click for paragraph actions." : "Drag to move. Click for block actions.";
+        grip.title = bodyParagraph ? "Click for paragraph actions." : "Drag to move. Alt-drag to copy. Click for block actions.";
         toolbar.hidden = !showToolbar;
         for (const popup of [menu, searchBox]) {
           if (!popup || popup.hidden) continue;
@@ -754,7 +754,7 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
         // Inside the range the grip drags the range, every block of it tinted (decision 6).
         const blocks = groupNow() ?? [{ pos: active, node }];
         closeMenu(); dragging = { blocks, sequence: sequenceAt(active), doc: view.state.doc };
-        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.effectAllowed = "copyMove";
         event.dataTransfer.setData("application/x-kh-editor-block", String(active));
         view.dispatch(view.state.tr.setMeta(dragKey, blocks.map((block) => block.pos)));
         const element = blockElement(active);
@@ -767,7 +767,7 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
         if (!dragging) return;
         const rect = dom.getBoundingClientRect();
         if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) { dropAt = null; line.hidden = true; return; }
-        event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = event.altKey ? "copy" : "move";
         // The drop line stands at a boundary of the sequence (or, for a block of none, of its siblings): `dropAt` is its index.
         const blocks = dragging.sequence ?? siblingBlocks(view.state.doc, dragging.blocks[0].pos);
         const last = blocks[blocks.length - 1];
@@ -790,7 +790,15 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
         const rect = dom.getBoundingClientRect();
         const target = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom ? dropAt : null;
         event.preventDefault(); event.stopPropagation(); cancelDrag();
-        if (target === null || view.state.doc !== source.doc) return;
+        if (target === null || !view.editable || view.state.doc !== source.doc) return;
+        if (event.altKey && source.sequence) {
+          const { state } = view;
+          const { tr, copies } = duplicateBlocks(state, source.blocks, target);
+          if (copies.length > 1) { keepRange(view, state, tr, copies); view.focus(); }
+          else dispatchBlockAction(view, tr, copies[0].pos + 1);
+          live.textContent = copies.length > 1 ? `${copies.length} blocks copied` : "Block copied";
+          return;
+        }
         if (source.sequence) {
           // Dropped at the sequence's boundary `target`: the place in the sequence without the dragged run, if it moves at all.
           const count = source.blocks.length;
@@ -803,7 +811,9 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
         const siblings = siblingBlocks(view.state.doc, source.blocks[0].pos);
         const last = siblings[siblings.length - 1];
         const before = target < siblings.length ? siblings[target].pos : last ? last.pos + last.node.nodeSize : view.state.doc.content.size;
-        if (moveBlock(view, source.blocks[0].pos, before)) live.textContent = "Block moved";
+        if (event.altKey) {
+          if (duplicateBlock(view, source.blocks[0].pos, before)) live.textContent = "Block copied";
+        } else if (moveBlock(view, source.blocks[0].pos, before)) live.textContent = "Block moved";
       };
       const dragLeave = (event: DragEvent) => { if (!event.relatedTarget) { dropAt = null; line.hidden = true; } };
       dom.addEventListener("mousemove", hover); dom.addEventListener("keydown", keydown); dom.addEventListener("mousedown", mousedown); document.addEventListener("mouseup", release); document.addEventListener("dragend", release); document.addEventListener("drop", release); dom.addEventListener("mouseleave", leave); toolbar.addEventListener("mouseleave", leave);

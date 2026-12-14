@@ -466,13 +466,21 @@ export function selectedBlockPos(state: EditorState): number | null {
   return state.doc.resolve(selection.from).depth === 0 ? selection.from : null;
 }
 
-/** A copy of the block immediately below it, with the caret at the copy's start. */
-export function duplicateBlock(view: EditorView, pos: number): boolean {
+/** A copy must never take an existing block link, even if inserted before the original. */
+export function copyBlock(node: ProseNode): ProseNode {
+  if (node.isText) return node;
+  const attrs = node.attrs.blockId ? { ...node.attrs, blockId: null } : node.attrs;
+  return node.type.create(attrs, node.content.content.map(copyBlock), node.marks);
+}
+
+/** Copy at a sibling boundary, immediately below the original by default. */
+export function duplicateBlock(view: EditorView, pos: number, before?: number): boolean {
   if (!view.editable) return false;
   const target = blockTarget(view.state.doc, pos, true);
   if (!target) return false;
-  const at = pos + target.node.nodeSize;
-  dispatchBlockAction(view, view.state.tr.insert(at, target.node.copy(target.node.content)).setMeta(CARRIES_BLOCKS, true), at + 1);
+  const at = before ?? pos + target.node.nodeSize;
+  if (before !== undefined && view.state.doc.resolve(at).start() !== view.state.doc.resolve(pos).start()) return false;
+  dispatchBlockAction(view, view.state.tr.insert(at, copyBlock(target.node)).setMeta(CARRIES_BLOCKS, true), at + 1);
   return true;
 }
 

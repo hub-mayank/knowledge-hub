@@ -9,7 +9,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { blockKind, canTurnInto, codeText, dispatchBlockAction, duplicateBlock, insertAfterListItem, replaceListItem, turnInto, type BlockKind } from "./block-actions";
 import { outlineSections, sections } from "./outline-sections";
-import { TURN_OPTIONS } from "./block-turn-options";
+import { BLOCK_BY_ALT_DIGIT, TURN_OPTIONS } from "./block-turn-options";
 import { detailsSkeleton, insertDetailsSkeleton, toggleHeadingSkeleton } from "./details-toggle";
 import { isoDate } from "./date-text";
 import { typingCode } from "./typing-code";
@@ -76,6 +76,21 @@ const allCommands = [...commands,
   ...turnCommands.filter(command => !originalTurnOrder.includes(command.target)),
 ];
 type Command = typeof allCommands[number];
+// Insertion rows teach Markdown. Conversion rows show the keys that act on the current block.
+const syntax: Partial<Record<Command["id"], string>> = {
+  h1: "#", h2: "##", h3: "###", bullet: "-", ordered: "1.", task: "- [ ]",
+  quote: ">", code: "```", divider: "---", link: "[[", callout: "> [!NOTE]", diagram: "```mermaid",
+};
+function commandHint(command: Command): string {
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  if (command.id === "duplicate") return mac ? "⌘D" : "Ctrl+D";
+  if ("target" in command) {
+    const digit = Object.keys(BLOCK_BY_ALT_DIGIT).find(key => BLOCK_BY_ALT_DIGIT[key] === command.target);
+    if (digit) return (mac ? "⌘⌥" : "Ctrl+Alt+") + digit;
+  }
+  return syntax[command.id] ?? "/" + command.aliases[0];
+}
+
 const RECENT_KEY = "kh-recent-slash-commands";
 const RECENT_LIMIT = 4;
 
@@ -517,7 +532,10 @@ export function slashCommands(): { plugins: MilkdownPlugin[]; configure: (ctx: C
           const label = document.createElement("span"); label.textContent = command.label;
           const hint = document.createElement("span"); hint.className = "text-caption text-kh-text-muted"; hint.textContent = command.hint;
           text.append(label, hint);
-          row.append(glyph(command.Icon), text);
+          const keys = document.createElement("kbd");
+          keys.className = "ml-auto shrink-0 whitespace-nowrap rounded-sm bg-kh-bg-subtle px-1 text-micro text-kh-text-muted";
+          keys.textContent = commandHint(command);
+          row.append(glyph(command.Icon), text, keys);
           row.addEventListener("mousedown", event => { if (event.button === 0) { event.preventDefault(); choose(view, command); } });
           popup.appendChild(row);
           rows.push(row);

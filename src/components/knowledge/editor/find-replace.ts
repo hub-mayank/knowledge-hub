@@ -10,8 +10,8 @@ import { $prose } from "@milkdown/kit/utils";
  * except through ordinary transactions, so a replacement is an edit like any other.
  */
 export type FindMatch = { from: number; to: number };
-type FindState = { open: boolean; query: string; matchCase: boolean; matches: FindMatch[]; truncated: boolean; current: number };
-type FindMeta = { open?: boolean; query?: string; matchCase?: boolean; current?: number; after?: number };
+type FindState = { scope: FindMatch | null; inSelection: boolean; open: boolean; query: string; matchCase: boolean; matches: FindMatch[]; truncated: boolean; current: number };
+type FindMeta = { inSelection?: boolean; open?: boolean; query?: string; matchCase?: boolean; current?: number; after?: number };
 
 /** Past this many the rest are not kept: the count says "1000+". */
 export const FIND_MATCH_LIMIT = 1000;
@@ -22,24 +22,27 @@ const BARRIER = "￼";
 
 const key = new PluginKey<FindState>("khFindReplace");
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-const idle: FindState = { open: false, query: "", matchCase: false, matches: [], truncated: false, current: 0 };
+const idle: FindState = { scope: null, inSelection: false, open: false, query: "", matchCase: false, matches: [], truncated: false, current: 0 };
 
 /** Matches in each textblock's own text; none spans two blocks, and none crosses or enters a non-text inline node. */
-export function findMatches(doc: ProseNode, query: string, matchCase: boolean): { matches: FindMatch[]; truncated: boolean } {
+export function findMatches(doc: ProseNode, query: string, matchCase: boolean, scope: FindMatch | null = null): { matches: FindMatch[]; truncated: boolean } {
   const needle = query.split(BARRIER).join("");
   const matches: FindMatch[] = [];
   if (!needle) return { matches, truncated: false };
   const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), matchCase ? "gu" : "giu");
   let truncated = false;
-  doc.descendants((node, pos) => {
+  const { from, to } = scope ?? { from: 0, to: doc.content.size };
+  doc.nodesBetween(from, to, (node, pos) => {
     if (truncated) return false;
     if (!node.isTextblock) return true;
-    const text = node.textBetween(0, node.content.size, undefined, BARRIER);
+    // Clip before matching so an overlapping hit outside the selection cannot hide a valid one inside it.
+    const start = Math.max(from, pos + 1);
+    const end = Math.min(to, pos + 1 + node.content.size);
+    const text = node.textBetween(start - pos - 1, end - pos - 1, undefined, BARRIER);
     pattern.lastIndex = 0;
     for (let found = pattern.exec(text); found; found = pattern.exec(text)) {
       if (matches.length >= FIND_MATCH_LIMIT) { truncated = true; break; }
-      // `pos + 1` is the first position inside the block; a leaf node is one position and one character of `text`.
-      matches.push({ from: pos + 1 + found.index, to: pos + 1 + found.index + found[0].length });
+      matches.push({ from: start + found.index, to: start + found.index + found[0].length });
     }
     return false;
   });
@@ -68,6 +71,7 @@ export function findKeyAction(event: KeyboardEvent, open: boolean): FindKeyActio
 
 export type FindSnapshot = {
   open: boolean; query: string; matchCase: boolean; replaceOpen: boolean; editable: boolean;
+  canScope: boolean; inSelection: boolean;
   total: number; index: number; truncated: boolean;
   /** What the last Replace all did, until the writer searches or steps again. */
   notice: string;
@@ -83,6 +87,7 @@ export type FindController = {
   open: (options?: { replace?: boolean }) => void;
   close: () => void;
   setQuery: (query: string) => void;
+  setInSelection: (inSelection: boolean) => void;
   setMatchCase: (matchCase: boolean) => void;
   setReplaceOpen: (open: boolean) => void;
   step: (direction: 1 | -1) => void;
@@ -106,13 +111,17 @@ export function findReplace(): { plugin: ReturnType<typeof $prose>; controller: 
   const stateOf = () => (view ? key.getState(view.state) ?? idle : idle);
   const build = (): FindSnapshot => {
     const state = stateOf();
-    return { open: state.open, query: state.query, matchCase: state.matchCase, replaceOpen, editable: !!view?.editable, total: state.matches.length, index: state.current, truncated: state.truncated, notice, focusToken };
+    return { canScope: !!state.scope, inSelection: state.inSelection, open: state.open, query: state.query, matchCase: state.matchCase, replaceOpen, editable: !!view?.editable, total: state.matches.length, index: state.current, truncated: state.truncated, notice, focusToken };
   };
   let snapshot = build();
   const refresh = () => {
     // The bar's selection stops being ours once the writer (or an edit) moves it.
     if (view && ours && (view.state.selection.from !== ours.from || view.state.selection.to !== ours.to)) ours = null;
-    if (view) { const { open, query, matchCase, matches, current } = stateOf(); kept = { open, query, matchCase, from: matches[current]?.from ?? 0 }; }
+    if (view) {
+      const { open, query, matchCase, matches, current, inSelection } = stateOf();
+      // A new EditorState has no mapping for this range. Close a scoped search without broadening Replace all.
+      kept = { open: open && !inSelection, query, matchCase, from: matches[current]?.from ?? 0 };
+    }
     const next = build();
     mount.hidden = !next.open;
     if ((Object.keys(next) as (keyof FindSnapshot)[]).every(name => next[name] === snapshot[name])) return;
@@ -201,6 +210,13 @@ export function findReplace(): { plugin: ReturnType<typeof $prose>; controller: 
       refresh();
     },
     setQuery(query) { notice = ""; dispatchMeta({ query }); showCurrent(); refresh(); },
+    setInSelection(inSelection) {
+      if (!stateOf().scope) return;
+      notice = "";
+      dispatchMeta({ inSelection });
+      showCurrent();
+      refresh();
+    },
     setMatchCase(matchCase) { notice = ""; dispatchMeta({ matchCase }); showCurrent(); refresh(); },
     setReplaceOpen(open) { replaceOpen = open; refresh(); },
     step(direction) {
@@ -240,16 +256,26 @@ export function findReplace(): { plugin: ReturnType<typeof $prose>; controller: 
         if (!kept.open || !kept.query) return { ...idle, open: kept.open, query: kept.query, matchCase: kept.matchCase };
         // The current match is the one at or after where it was: a newer revision does not retarget Replace.
         const { matches, truncated } = findMatches(state.doc, kept.query, kept.matchCase);
-        return { open: kept.open, query: kept.query, matchCase: kept.matchCase, matches, truncated, current: firstFrom(matches, kept.from) };
+        return { ...idle, open: kept.open, query: kept.query, matchCase: kept.matchCase, matches, truncated, current: firstFrom(matches, kept.from) };
       },
       apply(tr, previous, _old, state) {
         const meta = tr.getMeta(key) as FindMeta | undefined;
-        const search = meta?.open !== undefined || meta?.query !== undefined || meta?.matchCase !== undefined;
+        const search = meta?.inSelection !== undefined || meta?.open !== undefined || meta?.query !== undefined || meta?.matchCase !== undefined;
         let next = previous;
         if (meta) next = { ...previous, open: meta.open ?? previous.open, query: meta.query ?? previous.query, matchCase: meta.matchCase ?? previous.matchCase };
+        // Capture before select() moves the editor selection to a match. Refocusing the bar keeps the same range.
+        if (meta?.open === false) next = { ...next, scope: null, inSelection: false };
+        else if (meta?.open && !previous.open) {
+          const selection = state.selection;
+          if (selection instanceof TextSelection && !selection.empty) next = { ...next, scope: { from: selection.from, to: selection.to } };
+        } else if (next.scope && tr.docChanged) {
+          // Keep replacements at either boundary inside the range. An emptied range must stay scoped.
+          next = { ...next, scope: { from: tr.mapping.map(next.scope.from, -1), to: tr.mapping.map(next.scope.to, 1) } };
+        }
+        if (meta?.inSelection !== undefined && next.scope) next = { ...next, inSelection: meta.inSelection };
         if (!next.open || !next.query) return next.matches.length || next.current ? { ...next, matches: [], truncated: false, current: 0 } : next;
         if (!search && !tr.docChanged) return meta?.current === undefined ? next : { ...next, current: Math.min(meta.current, Math.max(0, next.matches.length - 1)) };
-        const { matches, truncated } = findMatches(state.doc, next.query, next.matchCase);
+        const { matches, truncated } = findMatches(state.doc, next.query, next.matchCase, next.inSelection ? next.scope : null);
         let current: number;
         if (meta?.current !== undefined) current = Math.min(meta.current, Math.max(0, matches.length - 1));
         else if (meta?.after !== undefined) current = firstFrom(matches, meta.after);

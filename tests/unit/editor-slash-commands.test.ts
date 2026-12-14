@@ -194,7 +194,7 @@ it('draws a 16px Lucide icon, hidden from assistive technology, at the left of e
     expect(icon.getAttribute('class')).toContain('size-4');
     expect(icon.getAttribute('class')).toContain('text-kh-text-muted');
   }
-  expect(rows[0].textContent).toBe('TextPlain paragraph');
+  expect(rows[0].textContent).toBe('TextPlain paragraph/p');
 });
 
 // Decision 15 (deviation): `+` writes a visible "/" on its new line and opens the list a typed "/" opens.
@@ -206,7 +206,19 @@ async function plusLine(markdown = 'Opening line.') {
   expect(openBlockList(view)).toBe(true);
   return opened;
 }
-const optionLabels = () => [...menu().querySelectorAll('[role="option"]')].map(row => row.textContent);
+const optionLabels = () => [...menu().querySelectorAll('[role="option"]')].map(row => row.querySelector("span")?.textContent);
+
+it("shows Markdown, aliases and platform keys alongside the command description", async () => {
+  const { view } = await open();
+  view.dispatch(view.state.tr.insertText("/"));
+  const hint = (label: string) => [...menu().querySelectorAll('[role="option"]')]
+    .find(row => row.querySelector("span span")?.textContent === label)?.querySelector("kbd")?.textContent;
+  expect(hint("Heading 2")).toBe("##");
+  expect(hint("To-do list")).toBe("- [ ]");
+  expect(hint("Table")).toBe("/table");
+  expect(hint("Turn into heading 2")).toBe("Ctrl+Alt+2");
+  expect(hint("Duplicate")).toBe("Ctrl+D");
+});
 
 it("remembers four distinct slash picks across editors and keeps aliases ranked for a query", async () => {
   for (const query of ["quote", "code", "h2", "ul", "todo", "code"]) {

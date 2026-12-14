@@ -151,6 +151,52 @@ describe("finding", () => {
   });
 });
 
+describe("find in selection", () => {
+  it("tracks a multi-block selection through navigation, edits, replacement and undo", async () => {
+    const { find, view, editor, root } = await open("cat cat\n\ncat cat\n");
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 13)));
+    expect(search(find, "cat")).toMatchObject({ total: 4, canScope: true, inSelection: false });
+    find.setInSelection(true);
+    expect(root.querySelectorAll(".kh-find-match")).toHaveLength(2);
+    find.step(-1);
+    expect(view.state.selection.from).toBe(10);
+    find.open();
+    find.step(1);
+    expect(view.state.selection.from).toBe(5);
+    view.dispatch(view.state.tr.insertText("cat ", 1));
+    find.replace("kitten");
+    expect(find.getSnapshot().total).toBe(1);
+    find.replaceAll("kitten");
+    expect(editor.getMarkdown()).toBe("cat cat kitten\n\nkitten cat\n");
+    find.setQuery("kitten");
+    expect(find.getSnapshot().total).toBe(2);
+    undo(view.state, view.dispatch);
+    expect(find.getSnapshot().total).toBe(1);
+    find.setQuery("cat");
+    expect(find.getSnapshot().total).toBe(1);
+    find.setInSelection(false);
+    expect(find.getSnapshot().total).toBe(4);
+    find.close();
+    expect(find.getSnapshot().canScope).toBe(false);
+  });
+
+  it("clips before matching and never widens an emptied range to the document", async () => {
+    const { find, view, editor } = await open("aaaa\n");
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2, 4)));
+    find.open();
+    find.setInSelection(true);
+    expect(view.state.selection.from).toBe(2);
+    find.replaceAll("");
+    expect(find.getSnapshot()).toMatchObject({ total: 0, inSelection: true });
+    find.replaceAll("oops");
+    expect(editor.getMarkdown()).toBe("aa\n");
+    undo(view.state, view.dispatch);
+    expect(find.getSnapshot().total).toBe(1);
+    editor.replaceMarkdown("aa aa\n");
+    expect(find.getSnapshot()).toMatchObject({ open: false, total: 0, canScope: false });
+  });
+});
+
 describe("keys", () => {
   it("Mod-F opens the bar from the editor; Mod-G steps only while it is open", async () => {
     const { find, view } = await open("a a a\n");
