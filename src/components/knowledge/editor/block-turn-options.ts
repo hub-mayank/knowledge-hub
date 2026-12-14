@@ -17,3 +17,6 @@ export const TURN_OPTIONS = [
   ["toggleH3", "Toggle heading 3"],
   ["callout", "Callout"],
 ] as const satisfies readonly [BlockKind, string][];
+
+/** Mod-Alt shortcuts shared by block selection and the slash menu. */
+export const BLOCK_BY_ALT_DIGIT: Record<string, BlockKind> = { "0": "paragraph", "1": "h1", "2": "h2", "3": "h3", "4": "task", "5": "bullet", "6": "ordered", "7": "toggle", "8": "code" };

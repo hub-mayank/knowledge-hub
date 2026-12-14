@@ -1,7 +1,7 @@
 import { Fragment, type Node as ProseNode, type NodeType } from "@milkdown/kit/prose/model";
 import { AllSelection, EditorState, NodeSelection, Selection, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import { liftListItem, sinkListItem } from "@milkdown/kit/prose/schema-list";
-import { blockKind, canTurnInto, CARRIES_BLOCKS, turnInto, type BlockKind, type EditorBlock } from "./block-actions";
+import { blockKind, canTurnInto, copyBlock, CARRIES_BLOCKS, turnInto, type BlockKind, type EditorBlock } from "./block-actions";
 
 /**
  * Sequences of blocks, and the range operations on them, each one undoable step
@@ -232,14 +232,26 @@ export function pasteOverBlocks(state: EditorState, blocks: EditorBlock[], conte
   return tr.setSelection(Selection.near(tr.doc.resolve(insertedEnd), -1));
 }
 
-/** Copies of the blocks after the last one; copies of items that follow an item join its list. */
-export function duplicateBlocks(state: EditorState, blocks: EditorBlock[]): { tr: Transaction; copies: EditorBlock[] } {
+/** Copy at a boundary of the original sequence, immediately after the run by default. */
+export function duplicateBlocks(state: EditorState, blocks: EditorBlock[], toIndex?: number): { tr: Transaction; copies: EditorBlock[] } {
   const { sequence, first, last } = locate(state, blocks);
-  const region = readRegion(state.doc, sequence, first, last);
+  const target = toIndex ?? last + 1;
+  if (target < 0 || target > sequence.length) throw new RangeError(`No place ${target} to copy to`);
+  const region = readRegion(state.doc, sequence, Math.min(first, Math.max(0, target - 1)), Math.max(last, Math.min(sequence.length - 1, target)));
   const start = first - region.base;
-  const end = start + blocks.length;
-  const copies = region.entries.slice(start, end).map((entry): Entry => ({ ...entry, node: entry.node.copy(entry.node.content), first: false, join: true }));
-  const entries = [...region.entries.slice(0, end), ...copies, ...region.entries.slice(end)];
+  const at = target - region.base;
+  const copies = region.entries.slice(start, start + blocks.length).map((entry): Entry => {
+    // A copy before another ordered list takes the destination's start number.
+    // Keep the original key inside its own list (which may mix tasks and bullets).
+    let key = entry.key;
+    if (key !== null && key !== region.entries[at - 1]?.key && key !== region.entries[at]?.key) {
+      const fresh = -1 - key;
+      region.lists.set(fresh, region.lists.get(key)!);
+      key = fresh;
+    }
+    return { ...entry, key, node: copyBlock(entry.node), first: false, join: true };
+  });
+  const entries = [...region.entries.slice(0, at), ...copies, ...region.entries.slice(at)];
   join(entries, region.lists, false);
   const { tr, placed } = replace(state, region, entries, copies);
   return { tr: tr.setMeta(CARRIES_BLOCKS, true), copies: placed };

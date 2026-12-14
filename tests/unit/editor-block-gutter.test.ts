@@ -38,10 +38,11 @@ const caretAfter = (view: import("@milkdown/kit/prose/view").EditorView, text: s
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, found)));
 };
 const button = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
-function drag(type: string, target: Element, y = 220, x = 150) {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+function drag(type: string, target: Element, y = 220, x = 150, altKey = false) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, altKey });
   Object.defineProperty(event, 'dataTransfer', { value: { setData() {}, getData() { return ""; }, files: [], types: ["application/x-kh-editor-block"], setDragImage() {}, effectAllowed: '', dropEffect: '' } });
   target.dispatchEvent(event);
+  return (event as DragEvent).dataTransfer!;
 }
 
 it('offers + for the focused block, inserts below, and does not put controls into Markdown', async () => {
@@ -242,7 +243,7 @@ it('+ then "Title" keeps "Title" in sight as the "/Title" query, and Escape keep
   // The query is on the page, as a typed "/Title" is: what Enter would pick is in the list beside it.
   expect(view.dom.children[1].textContent).toBe('/Title');
   expect(list.hidden).toBe(false);
-  expect([...list.querySelectorAll('[role="option"]')].map(row => row.textContent)).toEqual(['Heading 1Large heading', 'Heading 2Section heading', 'Heading 3Small heading']);
+  expect([...list.querySelectorAll('[role="option"]')].map(row => row.textContent)).toEqual(['Heading 1Large heading#', 'Heading 2Section heading##', 'Heading 3Small heading###']);
   press('Escape');
   expect(list.hidden).toBe(true);
   expect(view.state.doc.child(1).textContent).toBe('/Title');
@@ -1286,4 +1287,47 @@ it("keeps an empty paragraph when deleting the Toggle's only answer", async () =
   expect(caret.parent.content.size).toBe(0);
   expect(undo(view.state, view.dispatch)).toBe(true);
   expect(view.state.doc.eq(before)).toBe(true);
+});
+
+it("Alt on drop copies a block at the original boundary and undo removes only the copy", async () => {
+  const { editor, view } = await open();
+  expect(drag("dragstart", button("Move block")).effectAllowed).toBe("copyMove");
+  expect(drag("dragover", view.dom).dropEffect).toBe("move");
+  expect(drag("dragover", view.dom, 220, 150, true).dropEffect).toBe("copy");
+  drag("drop", view.dom, 220, 150, true);
+  expect(editor.getMarkdown()).toBe("First\n\nSecond\n\nThird\n\nFirst\n");
+  expect(view.state.selection.$head.index(0)).toBe(3);
+  expect(live()).toContain("Block copied");
+  expect(undo(view.state, view.dispatch)).toBe(true);
+  expect(editor.getMarkdown()).toBe("First\n\nSecond\n\nThird\n");
+});
+
+it("Alt-dragging a range before itself selects the copies and leaves links on the originals", async () => {
+  const id = "kh-block-01234567-1234-1234-1234-012345678901";
+  const { view } = await openWith(`One\n\n<!-- ${id} -->\n\nTwo\n\nThree`, false);
+  rangeTwoThree(view);
+  reveal(view);
+  drag("dragstart", button("Move block"));
+  drag("dragover", view.dom, 50, 150, true);
+  drag("drop", view.dom, 50, 150, true);
+  expect([...view.dom.children].map(node => node.textContent)).toEqual(["Two", "Three", "One", "Two", "Three"]);
+  expect(view.state.doc.child(0).attrs.blockId).toBeNull();
+  expect(view.state.doc.child(3).attrs.blockId).toBe(id);
+  expect([...view.dom.children].map(node => node.classList.contains("kh-block-in-range"))).toEqual([true, true, false, false, false]);
+  expect(live()).toContain("2 blocks copied");
+});
+
+it("Alt-dragging an ordered item onto another list keeps the destination numbering", async () => {
+  const { view } = await openWith("2. original\n\nDivider\n\n7. target", false);
+  caretAfter(view, "original");
+  reveal(view);
+  const [original, target] = view.dom.querySelectorAll("li");
+  original.getBoundingClientRect = () => rect(40, 80);
+  target.getBoundingClientRect = () => rect(160, 200);
+  drag("dragstart", button("Move block"));
+  drag("dragover", view.dom, 170, 150, true);
+  drag("drop", view.dom, 170, 150, true);
+  expect(view.state.doc.firstChild?.attrs.order).toBe(2);
+  expect(view.state.doc.lastChild?.attrs.order).toBe(7);
+  expect(view.state.doc.lastChild?.textContent).toBe("originaltarget");
 });

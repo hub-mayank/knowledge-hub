@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, TextSelect, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,7 @@ export function FindBar({ controller }: { controller: FindController }) {
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   const [replacement, setReplacement] = useState("");
   const queryRef = useRef<HTMLInputElement>(null);
-  const { open, query, matchCase, replaceOpen, editable, total, index, truncated, notice, focusToken } = snapshot;
+  const { open, query, matchCase, canScope, inSelection, replaceOpen, editable, total, index, truncated, notice, focusToken } = snapshot;
 
   useEffect(() => {
     if (!open || focusToken === 0) return;
@@ -70,6 +70,13 @@ export function FindBar({ controller }: { controller: FindController }) {
         <Tooltip label="Match case">
           <Button type="button" variant={matchCase ? "soft" : "ghost"} size="sm" aria-label="Match case" aria-pressed={matchCase} onClick={() => controller.setMatchCase(!matchCase)}>Aa</Button>
         </Tooltip>
+        {canScope ? (
+          <Tooltip label="Find in selection">
+            <Button type="button" variant={inSelection ? "soft" : "ghost"} icon size="sm" aria-label="Find in selection" aria-pressed={inSelection} onClick={() => controller.setInSelection(!inSelection)}>
+              <TextSelect size={16} aria-hidden="true" />
+            </Button>
+          </Tooltip>
+        ) : null}
         <Tooltip label="Previous match" shortcut="Meta+Shift+G Control+Shift+G">
           <Button type="button" variant="ghost" icon size="sm" aria-label="Previous match" disabled={total === 0} onClick={() => controller.step(-1)}><ChevronUp size={16} aria-hidden="true" /></Button>
         </Tooltip>

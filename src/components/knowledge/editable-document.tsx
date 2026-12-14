@@ -96,6 +96,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   const [source, setSource] = useState(false);
   const [failed, setFailed] = useState(false);
   const wasSource = useRef(false);
+  const returningCaret = useRef<number | null>(null);
   // One owner for the source toggle: the header button, the editor's captured key and the
   // page-level key all go through this, so none can run a second updater over the same press.
   const toggleSource = useRef<(flush?: boolean) => void>(() => {});
@@ -174,6 +175,8 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   }
   toggleSource.current = (flush = true) => {
     if (flush) flushEditor();
+    const field = sourceTextarea.current;
+    if (field) returningCaret.current = field.selectionDirection === "backward" ? field.selectionStart : field.selectionEnd;
     setSource(value => {
       // sourceRef is not the view state: it stays true after leaving so the editor can take the
       // edited Markdown once, then the effect at the bottom clears it.
@@ -413,7 +416,14 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   // Ordinary autosaves never replace the editor DOM.
   useEffect(() => {
     if (ready && !source && editor.current && sourceRef.current) {
-      try { editor.current.replaceMarkdown(content.markdown); sourceRef.current = false; }
+      try {
+        editor.current.replaceMarkdown(content.markdown);
+        sourceRef.current = false;
+        if (returningCaret.current !== null) {
+          editor.current.restoreSourceCaret(content.markdown, returningCaret.current);
+          returningCaret.current = null;
+        }
+      }
       catch { setFailed(true); }
     }
   }, [source, ready, content.markdown]);
@@ -445,8 +455,9 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
     if (!source && !failed) return;
     const textarea = sourceTextarea.current;
     if (!textarea) return;
+    const offset = !failed && editor.current ? editor.current.sourceOffset(textarea.value) : textarea.value.length;
+    textarea.setSelectionRange(offset, offset);
     textarea.focus();
-    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
   }, [source, failed]);
   useLayoutEffect(() => {
     const leaving = wasSource.current && !source;

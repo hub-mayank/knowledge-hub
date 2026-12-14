@@ -4,6 +4,7 @@ import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Editor
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { blockKind, selectedBlockPos, type BlockKind, type EditorBlock } from "./block-actions";
+import { BLOCK_BY_ALT_DIGIT } from "./block-turn-options";
 import { deleteBlocks, duplicateBlocks, moveBlocks, pasteOverBlocks, sequenceOf, turnBlocks } from "./block-sequence";
 
 /**
@@ -65,7 +66,6 @@ export const chosenBlock = (state: EditorState): number | null => {
 };
 
 /** Mod-Alt-0…8 and Mod-Shift-7/8/9, as the single-block keys name them. */
-const BY_DIGIT: Record<string, BlockKind> = { "0": "paragraph", "1": "h1", "2": "h2", "3": "h3", "4": "task", "5": "bullet", "6": "ordered", "7": "toggle", "8": "code" };
 const SHIFT_DIGIT: Record<string, BlockKind> = { "7": "ordered", "8": "bullet", "9": "task" };
 
 function setRange(view: EditorView, tr: Transaction, range: Range | null, scroll = true) {
@@ -358,7 +358,7 @@ export const blockRange = $prose(
           // turn key). Elsewhere the physical key does, so Shift and Option, which change `key`, still find their digit.
           const altGr = event.ctrlKey && event.altKey && !event.metaKey;
           const digit = (altGr ? null : /^Digit(\d)$/.exec(event.code ?? "")?.[1]) ?? (/^\d$/.test(event.key) ? event.key : null);
-          const wanted = digit === null ? undefined : (event.metaKey || event.ctrlKey) && event.altKey && !event.shiftKey ? BY_DIGIT[digit] : (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey ? SHIFT_DIGIT[digit] : undefined;
+          const wanted = digit === null ? undefined : (event.metaKey || event.ctrlKey) && event.altKey && !event.shiftKey ? BLOCK_BY_ALT_DIGIT[digit] : (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey ? SHIFT_DIGIT[digit] : undefined;
           if (wanted) {
             event.preventDefault();
             // The same kind on every block toggles it off; bottom first, so a block's position holds until it is done.
