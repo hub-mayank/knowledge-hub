@@ -43,3 +43,51 @@ for (const [paragraphs, budget] of [[1000, 50], [10000, 100]]) {
     expect(percentile(.95)).toBeLessThan(budget);
   });
 }
+
+test("outline scroll callbacks across 200 headings and 800 paragraphs", async ({ page }) => {
+  test.skip(process.env.EDITOR_BENCHMARK !== "1", "Opt in on an idle machine");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const workspace = await personalWorkspaceId(page);
+  const markdown = Array.from({ length: 1000 }, (_, i) => i % 5 ? "Notes for item " + i : "## Section " + i).join("\n\n");
+  const response = await page.request.post(`/api/workspaces/${workspace}/documents`, {
+    data: { title: "Outline performance", markdown },
+  });
+  expect(response.ok()).toBeTruthy();
+  const { sourceId, documentId } = await response.json();
+  await page.goto(`/w/${workspace}/knowledge/${sourceId}/${documentId}`);
+  const pane = page.getByRole("region", { name: "Document content" });
+  await expect(pane.locator(".kh-editor h2")).toHaveCount(200, { timeout: 60_000 });
+  const rail = page.getByRole("complementary", { name: "On this page" });
+  await expect(rail.getByRole("link")).toHaveCount(200);
+  // Time only frame callbacks requested synchronously by the pane's scroll listeners.
+  const samples = await pane.evaluate(async element => {
+    const raf = window.requestAnimationFrame.bind(window);
+    const frame = () => new Promise(resolve => raf(resolve));
+    const times: number[] = [];
+    for (let i = 0; i <= 40; i++) {
+      element.scrollTop = (element.scrollHeight - element.clientHeight) * i / 40;
+      await frame();
+      await frame();
+      let elapsed = 0;
+      let called = false;
+      window.requestAnimationFrame = callback => raf(time => {
+        called = true;
+        const start = performance.now();
+        callback(time);
+        elapsed += performance.now() - start;
+      });
+      try {
+        element.dispatchEvent(new Event("scroll"));
+      } finally {
+        window.requestAnimationFrame = raf;
+      }
+      await frame();
+      if (called && i) times.push(elapsed);
+    }
+    return times.sort((a, b) => a - b);
+  });
+  console.log(JSON.stringify({ operation: "scroll", samples: samples.length, p50ms: samples[19], p95ms: samples[37], maxMs: samples.at(-1) }));
+  expect(samples).toHaveLength(40);
+  await expect(rail.getByRole("link").last()).toHaveAttribute("aria-current", "location");
+});

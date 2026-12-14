@@ -1,4 +1,4 @@
-import { collectHeadings } from "./outline";
+import { collectHeadings, type HeadingRecord } from "./outline";
 import { parseMarkdown } from "./parse";
 
 export type HeadingAlias = [previous: string, current: string];
@@ -12,17 +12,28 @@ export function readHeadingAliases(value: unknown): HeadingAlias[] | undefined {
   if (value.every(pair => Array.isArray(pair) && pair.length === 2 && pair.every(isSlug))) return value;
 }
 
+export type AliasHeading = Pick<HeadingRecord, "slug" | "text" | "depth">;
+
+export function parseAliasHeadings(markdown: string): AliasHeading[] {
+  return collectHeadings(parseMarkdown(markdown));
+}
+
 /**
  * Anchor unchanged headings first. Within each gap, pair replacements only
  * when the number and depth of headings agree. Never redirect a live slug
  * (including duplicate suffixes), or infer a rename from a move.
  */
-export function updateHeadingAliases(before: string, after: string, aliases: HeadingAlias[]): HeadingAlias[] {
+export function updateHeadingAliases(
+  before: string,
+  after: string,
+  aliases: HeadingAlias[],
+  headings = parseAliasHeadings,
+): HeadingAlias[] {
   if (before === after || !before) return aliases;
   if (!aliases.length && !/[#=-]/.test(before)) return [];
-  const old = collectHeadings(parseMarkdown(before));
+  const old = headings(before);
   if (!old.length) return [];
-  const next = collectHeadings(parseMarkdown(after));
+  const next = headings(after);
   const oldSlugs = new Set(old.map(h => h.slug));
   const positions = new Map(next.map((h, index) => [h.slug, index]));
   const renamed = new Map<string, string>();

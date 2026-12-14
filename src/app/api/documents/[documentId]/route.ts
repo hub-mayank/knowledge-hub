@@ -1,4 +1,5 @@
-import { readHeadingAliases, updateHeadingAliases } from "@/shared/markdown/heading-aliases";
+import { updateDocumentHeadingAliases } from "@/server/document-heading-aliases";
+import { readHeadingAliases } from "@/shared/markdown/heading-aliases";
 import { parseUpdateDocumentInput } from "@/server/authoring-input";
 import { canonicalizeJsonObject } from "@/modules/knowledge/domain/content";
 import { workspaceHttp } from "@/server/workspace-http";
@@ -22,7 +23,7 @@ export async function PATCH(request: Request, context: DocumentRouteContext) {
     if (input.updateMetadataTitle && typeof metadata.title === "string" && metadata.title.trim()) metadata.title = input.title;
     const prior = readHeadingAliases(metadata.khHeadingAliasesV1);
     const aliases = prior || metadata.khHeadingAliasesV1 === undefined
-      ? updateHeadingAliases(current.markdown, input.markdown, prior ?? [])
+      ? updateDocumentHeadingAliases(documentId, current.markdown, input.markdown, prior ?? [])
       : undefined;
     if (aliases?.length) metadata.khHeadingAliasesV1 = aliases;
     else if (prior?.length) delete metadata.khHeadingAliasesV1;

@@ -26,11 +26,24 @@ function hasContentAfter(node: Node, root: HTMLElement): boolean {
  * by whole-text match before it anchors a comment. */
 export function stampEditorReviewPaths(root: HTMLElement, markdown: string): boolean {
   root.querySelectorAll(`[${REVIEW_PATH}]`).forEach(element => element.removeAttribute(REVIEW_PATH));
+  return provePaths(root, markdown, (element, path) => element.setAttribute(REVIEW_PATH, path));
+}
+
+// Cache only the rendered text of unchanged rich leaves. Markdown paths and
+// uniqueness are always re-proved, even when the DOM did not change.
+const richText = new WeakMap<HTMLElement, { markup: string; value: string }>();
+
+function provePaths(root: HTMLElement, markdown: string, stamp: (element: HTMLElement, path: string) => void) {
   const blocks = projectReviewBlocks(markdown).filter(block => ["heading", "paragraph", "tableCell", "code"].includes(block.kind));
   const elements = Array.from(root.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6,p,td,th,pre"))
     .filter(element => !element.closest('[aria-hidden="true"],[hidden],[data-diagram-reason]') && !element.parentElement?.closest("pre,td,th"));
   const kind = (element: HTMLElement) => /^H[1-6]$/.test(element.tagName) ? "heading" : element.tagName === "P" ? "paragraph" : element.tagName === "PRE" ? "code" : "tableCell";
   const text = (element: HTMLElement, code: boolean) => {
+    const normalize = (value: string) => code ? value.replace(/\n$/, "") : value.replace(/[\t\n\r ]+/g, " ").replace(/^ /, "");
+    if (!element.childElementCount) return normalize(element.textContent ?? "");
+    const markup = element.innerHTML;
+    const cached = richText.get(element);
+    if (cached?.markup === markup) return cached.value;
     const copy = element.cloneNode(true) as HTMLElement;
     copy.querySelectorAll('.sr-only,[aria-hidden="true"],.ProseMirror-trailingBreak,.ProseMirror-separator').forEach(extra => extra.remove());
     // A hard break reads as the one space the page draws only when something follows it in the
@@ -44,13 +57,15 @@ export function stampEditorReviewPaths(root: HTMLElement, markdown: string): boo
     // projection reads them as nothing and `htmlAsText`. The stamp is identity, not permission.
     copy.querySelectorAll('sup[data-type="footnote_reference"]').forEach(extra => extra.remove());
     copy.querySelectorAll<HTMLElement>('span[data-type="html"]').forEach(html => html.replaceWith(htmlAsText(html.dataset.value ?? "")));
-    const value = copy.textContent ?? "";
-    return code ? value.replace(/\n$/, "") : value.replace(/[\t\n\r ]+/g, " ").replace(/^ /, "");
+    const value = normalize(copy.textContent ?? "");
+    richText.set(element, { markup, value });
+    return value;
   };
+  const rendered = elements.map(element => text(element, element.tagName === "PRE"));
   const expected = (index: number) => blocks[index].text.slice(blocks[index].hidden);
-  if (blocks.length === elements.length && blocks.every((block, index) => kind(elements[index]) === block.kind && (!block.selectable || text(elements[index], block.kind === "code") === expected(index)))) {
+  if (blocks.length === elements.length && blocks.every((block, index) => kind(elements[index]) === block.kind && (!block.selectable || rendered[index] === expected(index)))) {
     blocks.forEach((block, index) => {
-      if (text(elements[index], block.kind === "code") === expected(index)) elements[index].setAttribute(REVIEW_PATH, reviewPathKey(block.path));
+      if (rendered[index] === expected(index)) stamp(elements[index], reviewPathKey(block.path));
     });
     return true;
   }
@@ -58,15 +73,15 @@ export function stampEditorReviewPaths(root: HTMLElement, markdown: string): boo
   const blockCount = new Map<string, number>();
   for (const item of signature) blockCount.set(item, (blockCount.get(item) ?? 0) + 1);
   const elementCount = new Map<string, number>();
-  const elementSignature = elements.map(element => `${kind(element)}\0${text(element, element.tagName === "PRE")}`);
+  const elementSignature = elements.map((element, i) => `${kind(element)}\0${rendered[i]}`);
   for (const item of elementSignature) elementCount.set(item, (elementCount.get(item) ?? 0) + 1);
-  const pending = new Map<string, number[]>();
-  signature.forEach((item, index) => pending.set(item, [...(pending.get(item) ?? []), index]));
+  const pending = new Map<string, number>();
+  signature.forEach((item, index) => pending.set(item, index));
   let stamped = 0;
   elementSignature.forEach((item, index) => {
-    const match = pending.get(item)?.shift();
+    const match = pending.get(item);
     if (match === undefined || blockCount.get(item) !== 1 || elementCount.get(item) !== 1) return;
-    elements[index].setAttribute(REVIEW_PATH, reviewPathKey(blocks[match].path));
+    stamp(elements[index], reviewPathKey(blocks[match].path));
     stamped += 1;
   });
   return stamped > 0;
@@ -139,35 +154,26 @@ export function editorReviewBlockElement(view: EditorView, pos: number): HTMLEle
 
 export function updateEditorReviewPaths(view: EditorView, markdown: string | undefined): boolean {
   view.dom.querySelectorAll(`[data-inline-code-preview] [${REVIEW_PATH}]`).forEach(element => element.removeAttribute(REVIEW_PATH));
-  const copy = view.dom.cloneNode(true) as HTMLElement;
-  const proven = markdown !== undefined && stampEditorReviewPaths(copy, markdown);
   const decorations: Decoration[] = [];
-  if (proven) {
-    const originals = Array.from(view.dom.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6,p,td,th,pre"));
-    const copies = Array.from(copy.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6,p,td,th,pre"));
-    copies.forEach((element, index) => {
-      const path = element.getAttribute(REVIEW_PATH);
-      if (path === null) return;
-      const original = originals[index];
-      if (original.closest("[data-inline-code-preview]")) {
-        original.setAttribute(REVIEW_PATH, path);
-        return;
-      }
-      const expected = /^H[1-6]$/.test(element.tagName) ? "heading" : element.tagName === "P" ? "paragraph" : element.tagName === "PRE" ? "code_block" : ["table_cell", "table_header"];
-      const matches = (name: string) => Array.isArray(expected) ? expected.includes(name) : expected === name;
-      const position = view.posAtDOM(original, 0);
-      const resolved = view.state.doc.resolve(position);
-      for (let depth = resolved.depth; depth > 0; depth--) {
-        const node = resolved.node(depth);
-        if (!matches(node.type.name)) continue;
-        const start = resolved.before(depth);
-        decorations.push(Decoration.node(start, start + node.nodeSize, { [REVIEW_PATH]: path }));
-        return;
-      }
-      const node = resolved.nodeAfter;
-      if (node && matches(node.type.name)) decorations.push(Decoration.node(position, position + node.nodeSize, { [REVIEW_PATH]: path }));
-    });
-  }
+  const proven = markdown !== undefined && provePaths(view.dom, markdown, (original, path) => {
+    if (original.closest("[data-inline-code-preview]")) {
+      original.setAttribute(REVIEW_PATH, path);
+      return;
+    }
+    const expected = /^H[1-6]$/.test(original.tagName) ? "heading" : original.tagName === "P" ? "paragraph" : original.tagName === "PRE" ? "code_block" : ["table_cell", "table_header"];
+    const matches = (name: string) => Array.isArray(expected) ? expected.includes(name) : expected === name;
+    const position = view.posAtDOM(original, 0);
+    const resolved = view.state.doc.resolve(position);
+    for (let depth = resolved.depth; depth > 0; depth--) {
+      const node = resolved.node(depth);
+      if (!matches(node.type.name)) continue;
+      const start = resolved.before(depth);
+      decorations.push(Decoration.node(start, start + node.nodeSize, { [REVIEW_PATH]: path }));
+      return;
+    }
+    const node = resolved.nodeAfter;
+    if (node && matches(node.type.name)) decorations.push(Decoration.node(position, position + node.nodeSize, { [REVIEW_PATH]: path }));
+  });
   if (proven) decorations.push(...(reviewPathsKey.getState(view.state)?.find(undefined, undefined, spec => spec.reviewBlockSelected === true) ?? []));
   const transaction = view.state.tr.setMeta(reviewPathsKey, DecorationSet.create(view.state.doc, decorations));
   view.dispatch(preserveEditorSelection(view, transaction));

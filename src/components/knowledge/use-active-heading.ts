@@ -3,6 +3,21 @@
 import { useEffect, useState, type RefObject } from "react";
 import { HeadingSlugger } from "@/shared/markdown/heading-slug";
 
+// The pane's scroll root is already inside [data-document-pane]. Shared pages
+// have no pane, so only their reviewed article participates in window lookups.
+const paneScopes = ["article", ".kh-editor"];
+const pageScopes = ["[data-document-pane] article", ".kh-share-page article[data-review-document]", "[data-document-pane] .kh-editor"];
+
+// The composer does not carry the reader's ids. Assign slugs in reading order
+// (including repeats), after giving explicit ids priority.
+function* editorHeadings(root: ParentNode) {
+  const editor = root === document ? "[data-document-pane] .kh-editor" : ".kh-editor";
+  const slugger = new HeadingSlugger();
+  for (const heading of root.querySelectorAll<HTMLElement>(`${editor} :is(h1, h2, h3, h4, h5, h6)`)) {
+    yield [slugger.slug((heading.textContent ?? "").trim()), heading] as const;
+  }
+}
+
 /**
  * A heading inside the document, by its slug. Looked up within the article
  * rather than with `getElementById`: an author's heading "Tree Filter" has the
@@ -12,29 +27,30 @@ import { HeadingSlugger } from "@/shared/markdown/heading-slug";
 export function findHeading(slug: string, scope?: ParentNode | null): HTMLElement | null {
   const root: ParentNode = scope ?? document;
   const selector = `[id="${CSS.escape(slug)}"]`;
-  if (root === document) {
-    const read = document.querySelector<HTMLElement>(`[data-document-pane] article ${selector}`);
-    if (read) return read;
-    // A shared page (`/s/:token`) has no document pane: its one reviewed article is the document.
-    const shared = document.querySelector<HTMLElement>(`.kh-share-page article[data-review-document] ${selector}`);
-    if (shared) return shared;
-    const edited = document.querySelector<HTMLElement>(`[data-document-pane] .kh-editor ${selector}`);
-    if (edited) return edited;
-    // The composer's editor does not carry the reader's ids; its headings take the reader's slugs in reading order.
-    const slugger = new HeadingSlugger();
-    const editing = document.querySelectorAll<HTMLElement>("[data-document-pane] .kh-editor :is(h1, h2, h3, h4, h5, h6)");
-    return [...editing].find((heading) => slugger.slug((heading.textContent ?? "").trim()) === slug) ?? null;
+  for (const container of root === document ? pageScopes : paneScopes) {
+    const match = root.querySelector<HTMLElement>(`${container} ${selector}`);
+    if (match) return match;
   }
-  // Scoped to one pane's own root (the pane wrapper or its scroll container):
-  // the root already sits inside its pane, so the pane qualifier would match
-  // nothing and is dropped — the search stays inside this pane only.
-  const read = root.querySelector<HTMLElement>(`article ${selector}`);
-  if (read) return read;
-  const edited = root.querySelector<HTMLElement>(`.kh-editor ${selector}`);
-  if (edited) return edited;
-  const slugger = new HeadingSlugger();
-  const editing = root.querySelectorAll<HTMLElement>(".kh-editor :is(h1, h2, h3, h4, h5, h6)");
-  return [...editing].find((heading) => slugger.slug((heading.textContent ?? "").trim()) === slug) ?? null;
+  for (const [name, heading] of editorHeadings(root)) {
+    if (name === slug) return heading;
+  }
+  return null;
+}
+
+// Resolve an entire outline in a bounded number of queries. As in findHeading,
+// the first match wins even if multiple elements carry the same id.
+function resolveHeadings(root: ParentNode, slugs: readonly string[]) {
+  const bySlug = new Map<string, HTMLElement>();
+  for (const container of root === document ? pageScopes : paneScopes) {
+    for (const element of root.querySelectorAll<HTMLElement>(`${container} [id]`)) {
+      if (!bySlug.has(element.id)) bySlug.set(element.id, element);
+    }
+    if (slugs.every((slug) => bySlug.has(slug))) return slugs.map((slug) => bySlug.get(slug));
+  }
+  for (const [name, heading] of editorHeadings(root)) {
+    if (!bySlug.has(name)) bySlug.set(name, heading);
+  }
+  return slugs.map((slug) => bySlug.get(slug));
 }
 
 /** How far below the top of the pane a heading counts as "the one being read". */
@@ -53,11 +69,15 @@ const READING_LINE = 96;
  * otherwise never be highlighted at all.
  */
 export function pickActiveIndex(tops: readonly number[], atBottom: boolean, readingLine = READING_LINE): number {
-  if (tops.length === 0) return -1;
-  if (atBottom) return tops.length - 1;
+  return activeIndex(tops.length, atBottom, (index) => tops[index] <= readingLine);
+}
+
+function activeIndex(count: number, atBottom: boolean, reached: (index: number) => boolean): number {
+  if (count === 0) return -1;
+  if (atBottom) return count - 1;
   let active = 0;
-  for (let index = 0; index < tops.length; index += 1) {
-    if (tops[index] <= readingLine) active = index;
+  for (let index = 0; index < count; index += 1) {
+    if (reached(index)) active = index;
     else break;
   }
   return active;
@@ -81,18 +101,21 @@ export function useActiveHeading(slugs: readonly string[], rootRef: RefObject<HT
       return;
     }
     const page = document.documentElement;
+    let headings: (HTMLElement | undefined)[] | null = null;
     let frame = 0;
     const measure = () => {
       frame = 0;
       const rootTop = root ? root.getBoundingClientRect().top : 0;
-      const tops = slugs.map((slug) => {
-        const element = findHeading(slug, root);
-        return element ? element.getBoundingClientRect().top - rootTop : Number.POSITIVE_INFINITY;
-      });
+      // Read positions live through the first unreached heading. Images,
+      // reflow and disclosures can move cached nodes between scrolls.
+      const nodes = headings ??= resolveHeadings(root ?? document, slugs);
       const atBottom = root
         ? root.scrollTop > 0 && root.scrollTop + root.clientHeight >= root.scrollHeight - 2
         : window.scrollY > 0 && window.scrollY + window.innerHeight >= page.scrollHeight - 2;
-      const index = pickActiveIndex(tops, atBottom);
+      const index = activeIndex(nodes.length, atBottom, (i) => {
+        const node = nodes[i];
+        return !!node && node.getBoundingClientRect().top - rootTop <= READING_LINE;
+      });
       setActive(index < 0 ? null : slugs[index]);
     };
     const schedule = () => {
@@ -103,7 +126,18 @@ export function useActiveHeading(slugs: readonly string[], rootRef: RefObject<HT
     scroller.addEventListener("scroll", schedule, { passive: true });
     const resize = new ResizeObserver(schedule);
     resize.observe(root ?? page);
+    // Reader/editor swaps and same-slug replacements keep the effect key.
+    // Ignore styling changes (including the outline's own active link).
+    const changes = new MutationObserver(() => {
+      headings = null;
+      schedule();
+    });
+    changes.observe(root ?? page, {
+      subtree: true, childList: true, characterData: true,
+      attributeFilter: ["id", "data-review-document", "data-document-pane"],
+    });
     return () => {
+      changes.disconnect();
       scroller.removeEventListener("scroll", schedule);
       resize.disconnect();
       if (frame !== 0) window.cancelAnimationFrame(frame);

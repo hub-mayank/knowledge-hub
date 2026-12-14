@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { stampEditorReviewPaths, createEditorReviewPathsPlugin, updateEditorReviewPaths } from "@/components/knowledge/editor/review-paths";
 import { readReviewSelection, reviewBlockAnchor } from "@/components/knowledge/review-selection";
 
@@ -270,4 +270,20 @@ test("duplicate cells stay stamped beside a footnote reference elsewhere", () =>
   const root = editor(`<table><tbody><tr><th><p>A</p></th><th><p>B</p></th></tr><tr><td><p>Same</p></td><td><p>Same</p></td></tr></tbody></table><p>Ref${footnoteRef("n")} here.</p><dl data-label="n" data-type="footnote_definition"><dt>n</dt><dd><p>Note.</p></dd></dl>`);
   expect(stampEditorReviewPaths(root, markdown)).toBe(true);
   expect([...root.querySelectorAll("th,td,body > p, div > p, dd > p")].map(p => p.getAttribute("data-review-path"))).toEqual(["0.0.0", "0.0.1", "0.1.0", "0.1.1", "1", "2.0"]);
+});
+
+test("reuses unchanged rich text while rechecking paths and markup changes", () => {
+  const root = editor("<p><strong>Alpha</strong></p><p>Beta</p>");
+  const rich = root.firstElementChild!;
+  const clone = vi.spyOn(rich, "cloneNode");
+  expect(stampEditorReviewPaths(root, "**Alpha**\n\nBeta")).toBe(true);
+  root.prepend(document.createElement("p"));
+  root.firstChild!.textContent = "Before";
+  expect(stampEditorReviewPaths(root, "Before\n\n**Alpha**\n\nBeta")).toBe(true);
+  expect(rich.getAttribute("data-review-path")).toBe("1");
+  expect(clone).toHaveBeenCalledTimes(1);
+  rich.firstElementChild!.setAttribute("aria-hidden", "true");
+  expect(stampEditorReviewPaths(root, "Before\n\n**Alpha**\n\nBeta")).toBe(true);
+  expect(rich.hasAttribute("data-review-path")).toBe(false);
+  expect(root.lastElementChild!.getAttribute("data-review-path")).toBe("2");
 });
