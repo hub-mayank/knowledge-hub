@@ -619,7 +619,8 @@ test("compare a conflict, save a separate copy and refuse to overwrite a newer r
   expect((await read()).markdown).toBe("Another update");
   await dialog.getByRole("button", { name: "Keep my version" }).click();
   await page.getByRole("button", { name: "Replace saved version" }).click();
-  await saved(page);
+  // During a streamed reload, the hidden incoming pane also has a status.
+  await expect(page.getByRole("region", { name: "Document content" }).locator("[data-autosave-status]")).toHaveAttribute("data-autosave-status", "saved", { timeout: 15000 });
   expect((await read()).markdown).toContain("My version");
 });
 
