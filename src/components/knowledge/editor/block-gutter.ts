@@ -11,7 +11,7 @@ import { openBlockList } from "./slash-commands";
 import { blockKind, canTurnInto, canTurnToggleParagraphInto, headingText, deleteBlock, dispatchBlockAction, duplicateBlock, insertBlockBelow, isToggleBodyParagraph, moveBlock, siblingBlocks, topLevelBlocks, turnBlockInto, type BlockKind, type EditorBlock } from "./block-actions";
 import { chosenBlock, extendRangeTo, keepRange, rangeBlocks, setBlockRange } from "./block-range";
 import { changeListRangeIndent, deleteBlocks, duplicateBlocks, moveBlocks, sequenceOf, turnBlocks } from "./block-sequence";
-import { blockOrigin, openTransfer } from "./block-transfer";
+import { blockOrigin, openTransfer, type TransferHost } from "./block-transfer";
 import { TURN_OPTIONS } from "./block-turn-options";
 
 export function icon(kind: "plus" | "grip"): SVGSVGElement {
@@ -84,7 +84,7 @@ type BlockAction = { label: string; run: () => void; disabled?: boolean };
 /** A touch device without hover: where the controls follow the caret, and the phone formatting bar shows. */
 export const usesTouch = () => window.matchMedia?.("(hover: none) and (pointer: coarse)").matches ?? false;
 
-export function blockGutter(comment?: { available: (view: EditorView, pos: number) => boolean; run: (view: EditorView, pos: number) => void }, linkTo?: () => string | undefined) {
+export function blockGutter(comment?: { available: (view: EditorView, pos: number) => boolean; run: (view: EditorView, pos: number) => void }, linkTo?: () => string | undefined, transfer?: () => TransferHost | undefined) {
   // The blocks being dragged: one, or every block of the range (2026-11-21 block-unit spec, decision 6).
   const dragKey = new PluginKey<number[] | null>("khDraggedBlock");
   let focusControls: (() => boolean) | undefined;
@@ -282,7 +282,7 @@ export function blockGutter(comment?: { available: (view: EditorView, pos: numbe
               label: action === "Turn into page" ? action : action + " to…",
               run: () => {
                 closeMenu();
-                dismissTransfer = openTransfer(ctx, view, blocks, origin, action);
+                dismissTransfer = openTransfer(ctx, view, blocks, origin, action, transfer?.());
               },
             });
           }

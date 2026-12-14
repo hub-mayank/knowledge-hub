@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/toast";
 import { DocumentDetailClient } from "./document-inspector";
 import { OwnerReviewPanel } from "./owner-review-panel";
 import { AutosaveIndicator } from "./autosave-indicator";
+import { EditingNotice } from "./editing-notice";
 import { ReadRevisionMarker } from "./read-revision-marker";
 import { Button } from "@/components/ui/button";
 import { FileCode2 } from "lucide-react";
@@ -653,6 +654,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
   }
 
   const article = <>
+    {editable && <EditingNotice userId={userId} documentId={detail.inspectorData.documentId} />}
     {recovery && <p role="status" className="mb-3 text-body-sm">
       This document changed while you were away. Saving is paused. Preview the draft to restore it or save a copy.
       <Button variant="link" onClick={() => setDiscarding(true)}>Discard recovered changes</Button>
@@ -703,6 +705,21 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
       {!ready && !source && !failed && !recovery ? standIn : null}
       <Article tabIndex={-1} data-review-document={ready && !source && !failed ? "" : undefined} hidden={source || failed || !ready}>
         {loaded && Editor && !failed && <Editor caretKey={"kh:caret:" + userId + ":" + detail.inspectorData.documentId} titleMeta onNotice={(message) => showToast({ message, tone: "danger" })} reviewMarkdown={ready && !source && !recovery ? content.markdown : undefined} renderCode={renderCode} renderCorner={renderCorner} colourCode={colourCode} links={links} workspaceId={detail.inspectorData.workspaceId} documentId={detail.inspectorData.documentId}
+          transfer={{
+            notify: showToast,
+            sourceCurrent: id => !!writer && alive.current && authorization.current && !sourceRef.current &&
+              !composing.current && !pending.current && !writer.dirty && !writer.error && writer.revisionId === id,
+            saveSource: async expected => {
+              // Restoring the pre-move editor state bypasses the edit listener.
+              if (editor.current?.getMarkdown() !== expected || queue.current !== writer) throw new Error("The original page changed.");
+              pending.current = true;
+              flushRef.current();
+              if (!writer || writer.current.markdown !== expected) throw new Error("The original page changed.");
+              const id = await writer.saveCurrent();
+              if (writer.saved.markdown !== expected) throw new Error("The original page changed.");
+              return id;
+            },
+          }}
           markdown={content.markdown} editable={editable && !source} onReady={(instance, openedWith) => {
             editor.current = instance;
             if (openedWith !== queue.current!.current.markdown) instance.replaceMarkdown(queue.current!.current.markdown);

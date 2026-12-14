@@ -71,3 +71,19 @@ it("preserves Undo after a temporary source busy refusal so the reader can retry
   expect(element.textContent).toContain("Undone.");
   await act(async () => root.unmount());
 });
+
+it("shows the destination alongside Undo and retains it if undo only partially completes", async () => {
+  let show!: ReturnType<typeof useToast>;
+  function Harness() { show = useToast(); return null; }
+  const element = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(element);
+  await act(async () => root.render(createElement(ToastProvider, null, createElement(Harness))));
+  const link = { href: "/w/ws/knowledge/folder/dest", label: "Open destination" };
+  const failureMessage = "Check both pages.";
+  await act(async () => show({ message: "Moved.", link, undo: { run: vi.fn().mockRejectedValue(new Error()), failureMessage } }));
+  expect(element.querySelector("a")?.textContent).toBe(link.label);
+  await act(async () => { element.querySelector<HTMLButtonElement>("button")!.click(); });
+  expect(element.textContent).toContain(failureMessage);
+  expect(element.querySelector("a")?.getAttribute("href")).toBe(link.href);
+  await act(async () => root.unmount());
+});

@@ -64,3 +64,35 @@ test.describe("the 2026-11-17 Notion gaps", () => {
     expect(items).toEqual(["- First", "- Second", "- Second", "- Third"]);
   });
 });
+
+test("moving a block offers the exact destination and Undo restores both notes", async ({ page }) => {
+  const workspaceId = await mySpace(page);
+  const target = unique("Destination");
+  const destination = await createNote(page, workspaceId, target, "Already here\n");
+  const source = await createNote(page, workspaceId, unique("Original"), "Keep me\n\nMove me\n");
+  const surface = await openEditor(page, source);
+  await surface.getByText("Move me", { exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.textContent)).toBe("Move me");
+  await page.keyboard.press("Alt+F10");
+  await page.getByRole("button", { name: "Move block" }).click();
+  await page.getByRole("menuitem", { name: "Move to…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Move 1 block to…" });
+  await dialog.getByRole("button", { name: target }).click();
+  await dialog.getByRole("button", { name: "Move", exact: true }).click();
+  const toast = page.locator(".kh-toast");
+  await expect(toast.getByRole("link", { name: "Open destination" })).toHaveAttribute("href", destination, ROUND_TRIP);
+  const undo = toast.getByRole("button", { name: "Undo", exact: true });
+  await undo.hover();
+  const destinationText = async () => {
+    const response = await page.request.get(`/api/documents/${destination.split("/").at(-1)}/peek`);
+    expect(response.ok()).toBe(true);
+    return (await response.json()).markdown;
+  };
+  expect(await saved(page)).not.toContain("Move me");
+  expect(await destinationText()).toContain("Move me");
+  await undo.click();
+  await expect(toast).toHaveText("Undone.", ROUND_TRIP);
+  await expect(surface).toContainText("Move me");
+  expect(await saved(page)).toContain("Move me");
+  expect(await destinationText()).toBe("Already here\n");
+});

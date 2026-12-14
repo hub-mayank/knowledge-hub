@@ -35,12 +35,14 @@ export type ToastUndo = {
   /** Run the reverse operation. Rejecting is reported rather than swallowed. */
   run: () => Promise<void>;
   label?: string;
+  failureMessage?: string;
 };
 
 export type ToastRequest = {
   message: string;
   tone?: "default" | "danger";
   undo?: ToastUndo;
+  link?: { href: string; label: string };
   /**
    * For a toast whose own action navigates: archiving the document that is open sends the reader
    * to the list, and the Undo has to still be there when they arrive. It survives the navigations
@@ -105,7 +107,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast || toast.state !== "idle") return;
-    const duration = toast.undo ? DISMISS_MS.undoable : DISMISS_MS.plain;
+    const duration = toast.undo || toast.link ? DISMISS_MS.undoable : DISMISS_MS.plain;
     let timer = window.setTimeout(function expire() {
       if (held.current) {
         timer = window.setTimeout(expire, 1_000);
@@ -130,7 +132,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           : current);
       } else {
         setToast({
-          message: "Could not undo that. Nothing else changed.",
+          message: undo.failureMessage ?? "Could not undo that. Nothing else changed.",
+          link: toast.link,
           tone: "danger",
           id: (nextId.current += 1),
           state: "idle",
@@ -161,13 +164,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               if (event.target !== event.currentTarget || event.animationName !== "kh-toast-leave") return;
               setToast((current) => (current?.id === toast.id ? null : current));
             }}
-            className={`kh-toast pointer-events-auto flex items-center gap-3 rounded-lg border bg-kh-bg px-4 py-3 shadow-modal ${
+            className={`kh-toast pointer-events-auto flex flex-wrap items-center gap-3 rounded-lg border bg-kh-bg px-4 py-3 shadow-modal ${
               toast.tone === "danger" ? "border-kh-danger-border" : "border-kh-border"
             }`}
           >
-            <p className={`text-body ${toast.tone === "danger" ? "text-kh-danger" : "text-kh-text"}`}>
+            <p className={`min-w-0 break-words text-body ${toast.tone === "danger" ? "text-kh-danger" : "text-kh-text"}`}>
               {toast.message}
             </p>
+            {toast.link ? (
+              <a href={toast.link.href} className={buttonClasses({ variant: "link", size: "sm" })}>
+                {toast.link.label}
+              </a>
+            ) : null}
             {toast.undo ? (
               <button
                 type="button"

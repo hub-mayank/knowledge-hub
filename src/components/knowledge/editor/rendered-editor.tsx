@@ -7,6 +7,7 @@ import { isAllowedMarkdownImageSrc } from "@/components/knowledge/markdown-image
 import { MARKDOWN_PROSE } from "@/components/knowledge/markdown-prose";
 import { governanceRequest } from "@/components/workspaces/governance-error";
 import { documentIdInPath } from "@/lib/document-shortcuts";
+import type { TransferHost } from "./block-transfer";
 import { blockGutter } from "./block-gutter";
 import { mobileFormatBar } from "./mobile-format-bar";
 import { tableActions } from "./table-actions";
@@ -44,6 +45,7 @@ const doneButton = (entry: { setEditing: (value: boolean) => void }, place: stri
 
 export type RenderedEditorProps = {
   caretKey?: string;
+  transfer?: TransferHost;
   /** The Workspace whose documents `[[` offers. */
   workspaceId: string;
   links?: RenderedLinks;
@@ -164,7 +166,7 @@ export function RenderedEditor(props: RenderedEditorProps) {
       const { pathname } = window.location;
       const documentId = latest.current.documentId;
       return documentId && documentIdInPath(pathname) === documentId ? pathname : undefined;
-    });
+    }, () => latest.current.transfer);
     const find = findReplace();
     queueMicrotask(() => { if (!cancelled) setFinder(find.controller); });
     const emoji = emojiSuggest();

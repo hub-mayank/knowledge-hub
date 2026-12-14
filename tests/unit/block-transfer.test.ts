@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { editorViewCtx } from "@milkdown/kit/core";
-import { undo } from "@milkdown/kit/prose/history";
+import { redo, undo } from "@milkdown/kit/prose/history";
 import { afterEach, expect, it, vi } from "vitest";
 import { createMarkdownEditor, type MarkdownEditor } from "@/components/knowledge/editor/editor-core";
 import { blockGutter } from "@/components/knowledge/editor/block-gutter";
@@ -89,4 +89,76 @@ it("collapses nested toggles in one undo step", async () => {
   expect(editor.getMarkdown()).not.toContain("<details open>");
   expect(undo(view.state, view.dispatch)).toBe(true);
   expect(editor.getMarkdown().match(/<details open>/g)).toHaveLength(2);
+});
+
+async function moveWithToast() {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json(page))
+    .mockResolvedValueOnce(Response.json({ revisionId: "appended", changed: true }));
+  vi.stubGlobal("fetch", fetch);
+  const { ctx, view, blocks } = await open();
+  const notify = vi.fn<(request: import("@/components/ui/toast").ToastRequest) => void>();
+  const saveSource = vi.fn<(markdown: string) => Promise<string>>().mockResolvedValueOnce("removed");
+  const sourceCurrent = vi.fn().mockReturnValue(true);
+  await transferBlocks(ctx, view, blocks, origin, "Move", destination, { notify, saveSource, sourceCurrent });
+  const toast = notify.mock.calls[0][0];
+  return { fetch, view, toast, saveSource, sourceCurrent };
+}
+
+const removed = { ...page, documentId: origin.documentId, revisionId: "removed", markdown: "Third\n" };
+const appended = { ...page, revisionId: "appended", markdown: "Keep this\n\nFirst\n\nSecond\n" };
+
+it("offers the exact destination and waits for durable source restoration before reverting the append", async () => {
+  const { toast, saveSource, fetch, view } = await moveWithToast();
+  expect(toast.link).toEqual({ href: "/w/ws/knowledge/folder/dest", label: "Open destination" });
+  expect(saveSource).toHaveBeenCalledWith("Third\n");
+  fetch.mockResolvedValueOnce(Response.json(removed)).mockResolvedValueOnce(Response.json(appended))
+    .mockResolvedValueOnce(Response.json({ revisionId: "reverted" }));
+  let acknowledge!: (revision: string) => void;
+  saveSource.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
+  const reversing = toast.undo!.run();
+  await vi.waitFor(() => expect(saveSource).toHaveBeenCalledWith("First\n\nSecond\n\nThird\n"));
+  expect(view.state.doc.textContent).toBe("FirstSecondThird");
+  expect(fetch).toHaveBeenCalledTimes(4);
+  acknowledge("restored");
+  await reversing;
+  expect(redo(view.state, view.dispatch)).toBe(false);
+  expect(fetch.mock.calls[4][0]).toBe("/api/documents/dest");
+  expect(JSON.parse(fetch.mock.calls[4][1].body)).toEqual({
+    title: "Other", markdown: "Keep this", expectedCurrentRevisionId: "appended",
+  });
+});
+
+it.each(["source", "destination"])("refuses undo when the remote %s changed", async changed => {
+  const { toast, saveSource, fetch, view } = await moveWithToast();
+  fetch.mockResolvedValueOnce(Response.json(changed === "source" ? { ...removed, revisionId: "other" } : removed))
+    .mockResolvedValueOnce(Response.json(changed === "destination" ? { ...appended, revisionId: "other" } : appended));
+  await expect(toast.undo!.run()).rejects.toThrow();
+  expect(view.state.doc.textContent).toBe("Third");
+  expect(saveSource).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it("never consumes an intervening local edit", async () => {
+  const { toast, fetch, view } = await moveWithToast();
+  view.dispatch(view.state.tr.insertText("New ", 1));
+  await expect(toast.undo!.run()).rejects.toThrow();
+  expect(view.state.doc.textContent).toBe("New Third");
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the destination intact if saving the restored source fails", async () => {
+  const { toast, fetch, saveSource } = await moveWithToast();
+  fetch.mockResolvedValueOnce(Response.json(removed)).mockResolvedValueOnce(Response.json(appended));
+  saveSource.mockRejectedValueOnce(new Error("Conflict"));
+  await expect(toast.undo!.run()).rejects.toThrow("Conflict");
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it("does not claim an identical concurrent append as our move", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json(page))
+    .mockResolvedValueOnce(Response.json({ revisionId: "another-writer", changed: false })));
+  const { ctx, view, blocks } = await open();
+  await expect(transferBlocks(ctx, view, blocks, origin, "Move", destination)).rejects.toThrow();
+  expect(view.state.doc.textContent).toBe("FirstSecondThird");
 });

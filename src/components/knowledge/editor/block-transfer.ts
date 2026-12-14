@@ -1,3 +1,5 @@
+import type { EditorState } from "@milkdown/kit/prose/state";
+import type { ToastRequest } from "@/components/ui/toast";
 import { serializerCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { Fragment, type Node as PMNode } from "@milkdown/kit/prose/model";
@@ -15,6 +17,13 @@ type Destination = Pick<LinkTargetView, "title" | "documentId" | "sourceId">;
 type Page = Destination & { markdown: string; revisionId: string; workspaceId: string; editHref: string | null };
 type Origin = { workspaceId: string; documentId: string };
 
+export type TransferHost = {
+  notify: (toast: ToastRequest) => void;
+  saveSource: (markdown: string) => Promise<string>;
+  sourceCurrent: (revisionId: string) => boolean;
+};
+type Append = { before: Page; revisionId: string };
+
 export function blockOrigin(path?: string): Origin | null {
   const match = path?.match(/^\/w\/([a-z0-9-]+)\/knowledge\/[a-z0-9-]+\/([a-z0-9-]+)\/?$/i);
   return match ? { workspaceId: match[1], documentId: match[2] } : null;
@@ -27,51 +36,110 @@ function withoutAnchors(node: PMNode): PMNode {
   return node.type.create(attrs, node.content.content.map(withoutAnchors), node.marks);
 }
 
-async function writeDestination(origin: Origin, destination: Destination | string, markdown: string): Promise<Destination> {
+async function writeDestination(origin: Origin, destination: Destination | string, markdown: string): Promise<{ page: Destination; append?: Append }> {
   if (typeof destination === "string") {
     const created = await governanceRequest<Destination>(`/api/workspaces/${origin.workspaceId}/documents`, "POST", { title: destination, markdown });
     if (!created?.documentId || !created.sourceId) throw new Error();
-    return { ...created, title: destination };
+    return { page: { ...created, title: destination } };
   }
   const url = `/api/documents/${destination.documentId}`;
   const page = await governanceRequest<Page>(url + "/peek");
-  if (!page.editHref || page.workspaceId !== origin.workspaceId || page.documentId === origin.documentId ||
+  if (!page.revisionId || typeof page.markdown !== "string" || !page.editHref || page.workspaceId !== origin.workspaceId || page.documentId === origin.documentId ||
       page.documentId !== destination.documentId || page.sourceId !== destination.sourceId || page.title !== destination.title) {
     throw new Error("This page changed or is read-only. Choose another page.");
   }
   // Append only to the revision we read. The normal authoring endpoint rechecks
   // the lock, permission, lifecycle and version and carries over the metadata.
-  const result = await governanceRequest<{ revisionId: string }>(url, "PATCH", {
+  const result = await governanceRequest<{ revisionId: string; changed: boolean }>(url, "PATCH", {
     expectedCurrentRevisionId: page.revisionId,
     title: page.title,
     markdown: page.markdown ? page.markdown + "\n\n" + markdown : markdown,
   });
-  if (!result?.revisionId) throw new Error();
-  return destination;
+  // A concurrent identical PATCH can be acknowledged as a no-op. Never
+  // claim (or later undo) another writer's append.
+  if (!result?.revisionId || result.changed === false || result.revisionId === page.revisionId) throw new Error();
+  return { page: destination, append: { before: page, revisionId: result.revisionId } };
+}
+
+function moveUndo(host: TransferHost, view: EditorView, origin: Origin, original: EditorState,
+  moved: PMNode, sourceRevision: string, append: Append, serialize: (doc: PMNode) => string) {
+  const { before, revisionId } = append;
+  const sourceUrl = `/api/documents/${origin.documentId}/peek`;
+  const destinationUrl = `/api/documents/${before.documentId}`;
+  const current = () => !view.isDestroyed && view.editable && view.state.doc === moved && host.sourceCurrent(sourceRevision);
+  return {
+    failureMessage: "Couldn’t finish undoing the move. Check both pages before removing any copies.",
+    async run() {
+      if (!current()) throw new Error();
+      const [source, destination] = await Promise.all([
+        governanceRequest<Page>(sourceUrl), governanceRequest<Page>(destinationUrl + "/peek"),
+      ]);
+      if (!current() || !source.editHref || source.documentId !== origin.documentId || source.workspaceId !== origin.workspaceId ||
+          source.revisionId !== sourceRevision || !destination.editHref || destination.documentId !== before.documentId ||
+          destination.workspaceId !== before.workspaceId || destination.sourceId !== before.sourceId || destination.revisionId !== revisionId) {
+        throw new Error();
+      }
+
+      // Restore the pre-move history too. Ordinary local undo would leave
+      // a Redo that deletes the only copy once the append is reverted.
+      view.updateState(original);
+      const restored = original.doc;
+      if (view.state.doc !== restored) throw new Error();
+      const restoredRevision = await host.saveSource(serialize(restored));
+      if (!restoredRevision || restoredRevision === sourceRevision || view.isDestroyed ||
+          view.state.doc !== restored || !host.sourceCurrent(restoredRevision)) throw new Error();
+
+      // If another writer got there during the source save, leave both copies.
+      const result = await governanceRequest<{ revisionId: string }>(destinationUrl, "PATCH", {
+        expectedCurrentRevisionId: revisionId, title: before.title, markdown: before.markdown,
+      });
+      if (!result?.revisionId) throw new Error();
+    },
+  };
 }
 
 /** Write first. Only after a confirmed destination commit remove the exact
  * source snapshot, in one undoable editor transaction. If editing resumed,
  * leave both copies. Source autosave keeps its own revision conflict guard. */
 export async function transferBlocks(ctx: Ctx, view: EditorView, blocks: EditorBlock[], origin: Origin,
-  action: Action, destination: Destination | string) {
+  action: Action, destination: Destination | string, host?: TransferHost) {
   const { doc } = view.state;
   const content = clipboardSlice(doc, blocks).content;
   const markdown = ctx.get(serializerCtx)(withoutAnchors(doc.copy(content)));
   if (!markdown.trim()) throw new Error("Empty block");
-  const page = await writeDestination(origin, destination, markdown);
-  if (action === "Copy") return true;
+  const { page, append } = await writeDestination(origin, destination, markdown);
+  const href = `/w/${origin.workspaceId}/knowledge/${page.sourceId}/${page.documentId}`;
+  const link = { href, label: "Open destination" };
+  if (action === "Copy") {
+    host?.notify({ message: `Copied to “${page.title}”.`, link });
+    return true;
+  }
   if (view.isDestroyed || !view.editable || view.state.doc !== doc) return false;
   const { state } = view;
-  const href = `/w/${origin.workspaceId}/knowledge/${page.sourceId}/${page.documentId}`;
   const tr = action === "Move" ? deleteBlocks(state, blocks) : pasteOverBlocks(state, blocks,
     Fragment.from(state.schema.nodes.paragraph.create(null, state.schema.text(page.title, [state.schema.marks.link.create({ href })]))));
   if (!tr) return false;
   setBlockRange(view, tr, null);
+  if (host && action === "Move" && append) {
+    const moved = view.state.doc;
+    const serialize = ctx.get(serializerCtx);
+    try {
+      const revision = await host.saveSource(serialize(moved));
+      const current = revision && !view.isDestroyed && view.state.doc === moved && host.sourceCurrent(revision);
+      host.notify({
+        message: `Moved to “${page.title}”.`, link,
+        undo: current ? moveUndo(host, view, origin, state, moved, revision, append, serialize) : undefined,
+      });
+    } catch {
+      host.notify({ message: "Saved to the destination. Check the original page’s save status.", link, tone: "danger" });
+    }
+  } else if (action === "Turn into page") {
+    host?.notify({ message: `Created “${page.title}”.`, link });
+  }
   return true;
 }
 
-export function openTransfer(ctx: Ctx, view: EditorView, blocks: EditorBlock[], origin: Origin, action: Action) {
+export function openTransfer(ctx: Ctx, view: EditorView, blocks: EditorBlock[], origin: Origin, action: Action, host?: TransferHost) {
   const { doc } = view.state;
   const dialog = document.createElement("dialog");
   dialog.className = "m-auto w-[min(28rem,94vw)] rounded-xl border border-kh-border bg-kh-bg p-5 text-kh-text shadow-popover backdrop:bg-black/30";
@@ -157,7 +225,7 @@ export function openTransfer(ctx: Ctx, view: EditorView, blocks: EditorBlock[], 
     busy = submit.disabled = input.disabled = cancel.disabled = list.inert = true;
     status.textContent = "Saving…";
     try {
-      const done = await transferBlocks(ctx, view, blocks, origin, action, destination);
+      const done = await transferBlocks(ctx, view, blocks, origin, action, destination, host);
       if (done) dialog.close();
       else {
         status.textContent = "Saved to the destination. The original changed, so its blocks were kept.";
