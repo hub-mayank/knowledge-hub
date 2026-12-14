@@ -8,6 +8,8 @@ describe("isGooglePublicPath", () => {
     "/api/health",
     "/api/share-review/threads/x",
     "/sample-wiki/manifest.json",
+    "/sample-wiki/tour.html",
+    "/sample-wiki/tour/editor.png",
     "/s",
     "/s/token",
   ])("is public: %s", (path) => {

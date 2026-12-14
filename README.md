@@ -7,36 +7,59 @@
   </picture>
 </h1>
 
-**Write, organize, and share Markdown notes. Open source and self-hosted.**
+**A self-hosted Markdown knowledge base for people and AI agents.**
 
-[**Try the online demo**](https://knowledge-hub-pied.vercel.app/) (sign-in required) · [**Run locally**](#quick-start) · [**Self-host**](#deployment)
-
-Import an existing Markdown folder, including an LLM Wiki, or write from scratch in a Notion-inspired block editor. Search and link your notes, share pages for discussion, and export your content as Markdown.
+Write with Notion-style blocks, follow backlinks like in Obsidian, and export your notes as Markdown.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/mike840609/knowledge-hub/phase2-dev-gate.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/mike840609/knowledge-hub/actions/workflows/phase2-dev-gate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-[![Version](https://img.shields.io/github/package-json/v/mike840609/knowledge-hub?style=flat-square&color=orange)](package.json)
-[![Node.js](https://img.shields.io/badge/node-20.19%E2%80%9324-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
-<br>
-[![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
-[![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![MariaDB](https://img.shields.io/badge/MariaDB-10.11-003545?style=flat-square&logo=mariadb&logoColor=white)](https://mariadb.org)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Release](https://img.shields.io/github/v/release/mike840609/knowledge-hub?style=flat-square)](https://github.com/mike840609/knowledge-hub/releases/latest)
+[![GitHub stars](https://img.shields.io/github/stars/mike840609/knowledge-hub?style=flat-square)](https://github.com/mike840609/knowledge-hub/stargazers)
 
 **English** · [繁體中文](README.zh-TW.md)
 
-[Features](#features) · [Configuration](#configuration) · [Development](#development-and-testing) · [Contributing](CONTRIBUTING.md)
+[**Take a tour**](https://knowledge-hub-pied.vercel.app/sample-wiki/tour.html) · [Live demo (sign-in)](https://knowledge-hub-pied.vercel.app/) · [Quick start](#quick-start) · [Self-host](#deployment) · [Docs](#documentation)
 
-<br>
-
-<img src="docs/images/document-reader.jpg" alt="Markdown reader with explorer, outline, resolved links, and backlinks" width="900">
-
-<sub>The document reader: explorer, on-page outline, resolved wikilinks, backlinks, and a read-only cue for synced folders. This screenshot shows an earlier sidebar layout.</sub>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/sample-wiki/tour/dark.png">
+  <img src="public/sample-wiki/tour/editor.png" width="100%" alt="Search research with linked notes, a checklist and a live outline">
+</picture>
 
 </div>
 
----
+## Highlights
+
+- **Write and revise.** Use slash commands, switch to Markdown source, or enter focus mode with optional paragraph highlighting and typewriter scrolling.
+- **Connect your notes.** Type `[[` to link a document. Follow backlinks or explore the graph to find a related idea.
+- **Bring your files.** Preview a Markdown folder or LLM Wiki before importing it. Synced notes stay read-only. Edit their files and import again to review changes.
+- **Discuss a passage.** Send a revocable read-only link. When review writes are enabled, readers can discuss individual passages.
+
+## Screenshots
+
+<details>
+<summary>Watch a heading and a wikilink take shape (10-second GIF)</summary>
+
+![Typing /h2, adding a heading and linking the Interview guide](docs/images/blocks-and-links.gif)
+
+</details>
+
+| Focus on one note | Explore linked notes |
+| --- | --- |
+| [![Focus mode](public/sample-wiki/tour/focus.png)](public/sample-wiki/tour/focus.png) | [![Knowledge graph](public/sample-wiki/tour/graph.png)](public/sample-wiki/tour/graph.png) |
+
+[Mobile editor](public/sample-wiki/tour/phone.png) · [How the screenshots were made](docs/images/README.md)
+
+## Knowledge Hub for AI agents
+
+Use [Claude Code or OpenCode](docs/task-export-setup.md) to turn a local proposal into a reviewable document.
+
+1. Run `/hub-push docs/proposal.md`. Share the document yourself in Knowledge Hub.
+2. Ask a reviewer to comment on a passage, then use `/hub-feedback <documentId>` to read the discussion.
+3. Run `/hub-revise docs/proposal.md <documentId>`, inspect the local diff and push again when ready.
+
+Use `/hub-search` and `/hub-read` for context or `/hub-export` to save a task result. A binding can read active documents and task results across your My Space. It can write documents only in **Agent Documents**. New comments require `KM_REVIEW_WRITES_ENABLED=true`.
+
+[Roadmap](ROADMAP.md) · [Release notes](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
 
 > [!NOTE]
 > Knowledge Hub is at **0.1.0 and under active development**. **My Space** is available by default; administrators can opt in to Team workspaces. Local development uses a demo identity. For a hosted instance, choose an identity setup under [Deployment](#deployment).
@@ -80,42 +103,6 @@ If pnpm is unavailable, run `rm -rf node_modules .next && npm ci` instead of `pn
 </details>
 
 See [your first workflow](#your-first-workflow) for a sample wiki to try.
-
-## Highlights
-
-- **Markdown in, Markdown out** — import folders with a reviewable Preview → Apply flow, and export individual files or a whole My Space as a ZIP.
-- **Connected knowledge** — `[[wikilinks]]`, relative `.md` links, backlinks, and workspace and local graphs.
-- **Fast retrieval** — workspace search with source, path and date filters, plus a `⌘K` / `Ctrl+K` palette.
-- **Share and discuss** — expiring, revocable read-only links for documents, folders and Sources, with passage-level discussions.
-- **Agent-ready** — Copy for Agent, and scoped read APIs that follow the same access rules as the web app.
-- **Self-hosted** — a Next.js server and MariaDB that you run and own.
-
-## Screenshots
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/images/personal-home.jpg" alt="Home with recent documents, discussions, favorites, search, and a new-note action">
-      <p><b>Personal home</b> — drafts, recent documents, discussions and favorites, with Search and Create document in reach.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/images/search.jpg" alt="Search results for leave with source and path shown for each match">
-      <p><b>Search</b> — search the whole workspace and narrow results by source, path and update date.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/images/source-history.jpg" alt="Markdown folder source overview and sync history">
-      <p><b>Sources and sync history</b> — review a folder's ownership and history, then use <b>Update from folder</b> to select the source folder again and review changes. A Source can be shared as one link that never exposes its settings, history or assets.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/images/knowledge-graph.jpg" alt="Knowledge graph connecting the sample handbook and related notes">
-      <p><b>Knowledge graph</b> — explore links between documents, find a note, and filter by source or unresolved targets.</p>
-    </td>
-  </tr>
-</table>
-
-<sub>Historical screenshots captured on October 29, 2026 (Asia/Taipei) from a production build of commit <a href="https://github.com/mike840609/knowledge-hub/commit/ba699b4e37ed5fdc22f3633e468aff6ef5a1704d"><code>ba699b4e</code></a> at 1440 × 900, using a demo account, the bundled English sample wiki and synthetic notes. The current sidebar may look different. See the <a href="docs/images/README.md">capture provenance</a>.</sub>
 
 ## Features
 
@@ -236,6 +223,14 @@ Discussions are stored separately from Markdown and Folder Sync. `KM_REVIEW_WRIT
 [Inline review design](docs/superpowers/specs/2026-10-09-shared-personal-document-inline-review-design.md) · [Implementation plan](docs/superpowers/plans/2026-10-09-shared-personal-document-inline-review.md) · [Verification](docs/superpowers/verification/2026-10-09-shared-personal-document-inline-review.md)
 
 ## Architecture
+
+[![Node.js](https://img.shields.io/badge/node-20.19%E2%80%9324-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
+<br>
+[![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![MariaDB](https://img.shields.io/badge/MariaDB-10.11-003545?style=flat-square&logo=mariadb&logoColor=white)](https://mariadb.org)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 
 | Layer | Technology |
 | --- | --- |

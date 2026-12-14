@@ -103,3 +103,9 @@ These documents define the core contracts and their implementation plans. Later 
 | Source rename | [Spec](../../docs/superpowers/specs/2026-10-26-source-rename-design.md) | [Plan](../../docs/superpowers/plans/2026-10-26-source-rename.md) | A source's display label can change without changing its folder identity. |
 | Inbox split view | [Spec](../../docs/superpowers/specs/2026-10-29-inbox-split-view-design.md) | — | A list and the selected discussion beside it at 75rem; narrower windows keep the list. |
 | Users account | [Spec](../../docs/superpowers/specs/2026-10-29-users-account-design.md) | [Plan](../../docs/superpowers/plans/2026-10-29-users-account.md) | Company SSO account and optional English name stored for future mention autocomplete. |
+
+## GitHub profile
+
+Use an authenticated GitHub CLI account with repository administration write access. Run `bash scripts/github-profile.sh` to preview the English description and 20 discovery topics. Run `bash scripts/github-profile.sh --apply` to apply them and enable Discussions on `mike840609/knowledge-hub`. The script stops before replacing unknown topics and preserves the existing website and Wiki settings.
+
+For link cards, download [social-preview.png](../images/social-preview.png) and upload it in [Settings → General → Social preview](https://github.com/mike840609/knowledge-hub/settings). The README screenshots and the GitHub link card are separate assets.

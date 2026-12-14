@@ -7,36 +7,59 @@
   </picture>
 </h1>
 
-**撰寫、整理與分享 Markdown 筆記。開源，支援自行部署。**
+**給人與 AI Agent 一起使用的 Markdown 知識庫，支援自行部署。**
 
-[**試用線上示範**](https://knowledge-hub-pied.vercel.app/)（需登入） · [**在本機執行**](#快速開始) · [**自行部署**](#部署)
-
-你可以匯入既有的 Markdown 資料夾（包括 LLM Wiki），也可以用受 Notion 啟發的區塊編輯器從頭撰寫。搜尋、連結與分享筆記，和他人討論，再把內容匯出成 Markdown。
+用 Notion 風格的區塊編輯器寫作，像在 Obsidian 一樣追蹤反向連結，隨時將筆記匯出成 Markdown。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/mike840609/knowledge-hub/phase2-dev-gate.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/mike840609/knowledge-hub/actions/workflows/phase2-dev-gate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-[![Version](https://img.shields.io/github/package-json/v/mike840609/knowledge-hub?style=flat-square&color=orange)](package.json)
-[![Node.js](https://img.shields.io/badge/node-20.19%E2%80%9324-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
-<br>
-[![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
-[![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![MariaDB](https://img.shields.io/badge/MariaDB-10.11-003545?style=flat-square&logo=mariadb&logoColor=white)](https://mariadb.org)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Release](https://img.shields.io/github/v/release/mike840609/knowledge-hub?style=flat-square)](https://github.com/mike840609/knowledge-hub/releases/latest)
+[![GitHub stars](https://img.shields.io/github/stars/mike840609/knowledge-hub?style=flat-square)](https://github.com/mike840609/knowledge-hub/stargazers)
 
 [English](README.md) · **繁體中文**
 
-[功能](#功能) · [設定](#設定) · [開發](#開發與測試) · [參與貢獻](CONTRIBUTING.zh-TW.md)
+[**免登入導覽**](https://knowledge-hub-pied.vercel.app/sample-wiki/tour.html) · [線上試用（需登入）](https://knowledge-hub-pied.vercel.app/) · [快速開始](#快速開始) · [自行部署](#部署) · [文件](#文件)
 
-<br>
-
-<img src="docs/images/document-reader.jpg" alt="包含文件瀏覽器、大綱、已解析連結與反向連結的 Markdown 閱讀頁" width="900">
-
-<sub>文件閱讀頁：文件瀏覽器、頁內大綱、已解析的 Wikilink、反向連結，以及同步來源的唯讀標示。畫面中的側欄為舊版。</sub>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/sample-wiki/tour/dark.png">
+  <img src="public/sample-wiki/tour/editor.png" width="100%" alt="研究筆記、文件連結、任務清單與頁內大綱">
+</picture>
 
 </div>
 
----
+## 特色
+
+- **寫作與修改**　用斜線指令插入區塊、切換 Markdown 原始碼，或進入專注模式，選擇段落聚焦與打字機捲動。
+- **連結筆記**　輸入 `[[` 連結文件，沿著反向連結或知識圖譜找回相關想法。
+- **匯入自己的檔案**　匯入 Markdown 資料夾或 LLM Wiki 前先預覽。同步筆記在網站中唯讀，修改原始檔後再次匯入即可檢視差異。
+- **分享與討論**　建立可撤銷的唯讀連結。站台開啟留言後，讀者能針對個別段落討論。
+
+## 介面預覽
+
+<details>
+<summary>觀看插入標題與連結筆記的操作（約 10 秒 GIF）</summary>
+
+![輸入 /h2 新增標題，接著連結訪談指南](docs/images/blocks-and-links.gif)
+
+</details>
+
+| 專注閱讀一篇筆記 | 探索筆記之間的連結 |
+| --- | --- |
+| [![專注模式](public/sample-wiki/tour/focus.png)](public/sample-wiki/tour/focus.png) | [![知識圖譜](public/sample-wiki/tour/graph.png)](public/sample-wiki/tour/graph.png) |
+
+[手機版編輯器](public/sample-wiki/tour/phone.png) · [截圖來源](docs/images/README.md)
+
+## AI Agent 工作流程
+
+透過 [Claude Code 或 OpenCode](docs/task-export-setup.zh-TW.md)，把本機提案交給同事審閱。
+
+1. 執行 `/hub-push docs/proposal.md`，再由你在 Knowledge Hub 建立分享連結。
+2. 邀請讀者針對段落留言，用 `/hub-feedback <documentId>` 查看討論。
+3. 執行 `/hub-revise docs/proposal.md <documentId>`，檢查本機修改內容，確認後再推送。
+
+用 `/hub-search` 和 `/hub-read` 查找背景資料，或用 `/hub-export` 儲存任務成果。綁定後，Agent 可讀取 My Space 中所有使用中的文件與任務成果，文件寫入僅限 **Agent Documents**。新增留言需要啟用 `KM_REVIEW_WRITES_ENABLED=true`。
+
+[開發方向](ROADMAP.md) · [版本紀錄](CHANGELOG.md) · [參與貢獻](CONTRIBUTING.zh-TW.md)
 
 > [!NOTE]
 > 目前版本為 **0.1.0，持續開發中**。預設提供個人工作空間 **My Space**；管理者可選擇啟用 Team 工作空間。本機開發使用示範身分；若要架設站台，請參考[部署](#部署)選擇身分驗證方式。
@@ -80,42 +103,6 @@ pnpm run dev
 </details>
 
 想先用範例試試看？請參考[第一次使用](#第一次使用)。
-
-## 特色
-
-- **Markdown 進、Markdown 出**：以可檢查的 Preview → Apply 流程匯入資料夾，可匯出單篇或整個 My Space ZIP。
-- **知識互相連結**：`[[wikilink]]`、相對 `.md` 連結、反向連結，以及 Workspace／Local graph。
-- **快速檢索**：Workspace 搜尋支援來源、路徑與日期篩選，並有 `⌘K`／`Ctrl+K` 指令面板。
-- **分享與討論**：文件、資料夾與來源皆可建立可到期、可撤銷的唯讀連結，並在段落上討論。
-- **為 Agent 準備**：Copy for Agent，以及與網頁版遵循相同存取規則的範圍化讀取 API。
-- **自行部署**：Next.js server 加 MariaDB，由你掌控與擁有。
-
-## 介面預覽
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/images/personal-home.jpg" alt="包含最近文件、討論、收藏、搜尋與新增筆記的 Home">
-      <p><b>個人首頁</b>：集中草稿、最近文件、討論與收藏，Search 與 Create document 就在手邊。</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/images/search.jpg" alt="搜尋 leave 的結果，每筆顯示來源與原始路徑">
-      <p><b>搜尋</b>：搜尋整個工作空間，並依來源、路徑與更新日期縮小範圍。</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/images/source-history.jpg" alt="Markdown folder 來源與同步紀錄">
-      <p><b>來源與同步歷史</b>：查看資料夾的來源管理方式與同步紀錄，再由 <b>Update from folder</b> 重新選取來源資料夾並檢查變更。來源可整個分享為一個連結，且不會公開其設定、歷史或資產。</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/images/knowledge-graph.jpg" alt="連結範例手冊與相關筆記的知識圖譜">
-      <p><b>知識圖譜</b>：探索文件間的連結、查找筆記，並依來源或未解析目標篩選。</p>
-    </td>
-  </tr>
-</table>
-
-<sub>這組歷史截圖於 2026 年 10 月 29 日（Asia/Taipei）從 commit <a href="https://github.com/mike840609/knowledge-hub/commit/ba699b4e37ed5fdc22f3633e468aff6ef5a1704d"><code>ba699b4e</code></a> 的 production build 以 1440 × 900 擷取，使用展示帳號、內附英文 sample wiki 與合成筆記。目前的側欄可能與截圖不同。詳見<a href="docs/images/README.md">截圖來源紀錄</a>。</sub>
 
 ## 功能
 
@@ -236,6 +223,14 @@ reader 必須在回傳的 subject、員工編號、姓名、組織代碼與群�
 [Inline review design](docs/superpowers/specs/2026-10-09-shared-personal-document-inline-review-design.md) · [Implementation plan](docs/superpowers/plans/2026-10-09-shared-personal-document-inline-review.md) · [Verification](docs/superpowers/verification/2026-10-09-shared-personal-document-inline-review.md)
 
 ## 架構
+
+[![Node.js](https://img.shields.io/badge/node-20.19%E2%80%9324-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
+<br>
+[![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![MariaDB](https://img.shields.io/badge/MariaDB-10.11-003545?style=flat-square&logo=mariadb&logoColor=white)](https://mariadb.org)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 
 | 層次 | 技術 |
 | --- | --- |

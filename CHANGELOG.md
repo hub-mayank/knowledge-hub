@@ -1,0 +1,23 @@
+# Changelog
+
+## [0.1.0](https://github.com/mike840609/knowledge-hub/releases/tag/v0.1.0) — 2026-12-14
+
+Knowledge Hub's first public release brings a Markdown editor, linked notes and a review workflow for people and AI agents into a self-hosted workspace.
+
+### Highlights
+
+- Write in blocks or Markdown source. Use slash commands, tables, toggles, focus mode and typewriter scrolling.
+- Connect notes with wikilinks and backlinks. Explore a graph or search by keyword, path and date.
+- Preview changes before importing a Markdown folder. Export a note or download a ZIP of My Space.
+- Recover drafts, compare revisions and resolve conflicting edits. Share read-only links and optionally enable passage comments.
+- Use Claude Code or OpenCode to find notes, save task results and revise proposals in response to reviewer feedback. Document writes are limited to Agent Documents.
+
+### Get started
+
+Follow the [quick start](https://github.com/mike840609/knowledge-hub/blob/v0.1.0/README.md#quick-start) with Node.js 24 and Docker Compose. To run this exact version, check out `v0.1.0` after cloning. Try **Import folder → Try with a sample wiki** for sample content in English or Traditional Chinese.
+
+Read the [deployment guide](https://github.com/mike840609/knowledge-hub/blob/v0.1.0/README.md#deployment) before exposing a server. Local demo identity is for development. Configure production identity, database credentials and backups.
+
+### Known limitations
+
+This initial version is under active development. Folder imports require a manual refresh and imported notes are read-only. Search uses keywords. ZIP exports omit attachment bytes, drafts and revision history. Team workspaces and new review comments require explicit configuration. See the [full limitations](https://github.com/mike840609/knowledge-hub/blob/v0.1.0/README.md#current-limitations-and-future-direction).

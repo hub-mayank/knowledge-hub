@@ -1,5 +1,13 @@
 # README screenshot provenance
 
+## December 2026 product tour
+
+The [tour source](../../public/sample-wiki/tour.html) uses screenshots of a fictional design study captured on 2026-12-14 with Playwright and the production build of [2cbcfda0](https://github.com/mike840609/knowledge-hub/commit/2cbcfda02318cd58ba01d002ec4ee3cc1a314f69). The local E2E account held ten synthetic notes. The desktop viewport was 1440 × 880 and mobile was 390 × 844. The [GIF](blocks-and-links.gif) uses cropped frames from the slash menu and wikilink picker. The [social preview](social-preview.png) is a 1280 × 640 layout with the project mark and editor screenshot.
+
+[Capture metadata and checksums](tour-capture.json)
+
+## October 2026 archive
+
 These screenshots were captured on **2026-10-29 (Asia/Taipei)** from a production build of commit [`ba699b4e37ed5fdc22f3633e468aff6ef5a1704d`](https://github.com/mike840609/knowledge-hub/commit/ba699b4e37ed5fdc22f3633e468aff6ef5a1704d). They replace the October 5 screenshots that showed the earlier shell.
 
 - Build ID: `7aWv1H9ksnG-Cg6MbGbmL`; `npm run build` passed, including lint and type validation.

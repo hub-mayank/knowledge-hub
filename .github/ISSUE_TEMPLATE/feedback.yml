@@ -1,0 +1,10 @@
+name: Feedback
+description: Tell us about your experience or ask a usage question
+body:
+  - type: textarea
+    id: experience
+    attributes:
+      label: What did you try and how did it go?
+      description: Include your setup and any questions. Remove personal data, private notes, credentials and share links.
+    validations:
+      required: true

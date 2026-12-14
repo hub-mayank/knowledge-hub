@@ -32,3 +32,7 @@
 ## 文件語言
 
 專案文件以英文為主。每份 Markdown 指南都有同目錄的 `*.zh-TW.md` 中文版本，並在標題下方提供雙向語言連結。修改文件中的行為說明時，請同步更新兩版。翻譯時保留指令、識別字、測試輸入與歷史驗證結果。`tests/fixtures/` 內的 Markdown 是測試資料，不適用此慣例。
+
+請遵守[社群行為準則](CODE_OF_CONDUCT.md)。
+
+[瀏覽適合首次貢獻的議題](https://github.com/mike840609/knowledge-hub/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)。

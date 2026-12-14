@@ -1,0 +1,18 @@
+{
+  "capturedDate": "2026-12-14",
+  "commit": "2cbcfda02318cd58ba01d002ec4ee3cc1a314f69",
+  "buildId": "Y3YXIkto_1UBuzo9kaSG7",
+  "desktop": "1440x880",
+  "mobile": "390x844",
+  "account": "Local E2E user",
+  "dataset": "Ten fictional research notes",
+  "sha256": {
+    "public/sample-wiki/tour/dark.png": "5e657014e80c438d57d1d614f421b7d20d133d7cc88059bf3823a9177fccf72c",
+    "public/sample-wiki/tour/editor.png": "e5010100158f1e867045c62541c29cb6264584e74ddd7a1944ae94138e820c42",
+    "public/sample-wiki/tour/focus.png": "e46f6f4c3dfe21cdc7b7c4a4f5e82e423a892f70408f221cf7dd68c73c28d12c",
+    "public/sample-wiki/tour/graph.png": "102d1f78d78e79c6cf69b6adf573fb4bf34c6a3d116934b1704cddcdc765624b",
+    "public/sample-wiki/tour/phone.png": "e9147b4a59b6c7259d943ea6e347786cd73a132790b7b68fa372d496a72c802c",
+    "docs/images/blocks-and-links.gif": "3be984b8446f80275f2308b8055d5b8c87c2aad5c18c042bbe5b701383f9e534",
+    "docs/images/social-preview.png": "ec102d922c00a14edb764b4bf4c588240731790b628edbf3056bd824b43d9f01"
+  }
+}

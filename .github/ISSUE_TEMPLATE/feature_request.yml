@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an improvement to a specific workflow
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe a concrete example using fictional data.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What outcome would help?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried so far?

@@ -32,3 +32,7 @@ By contributing, you confirm that you have the right to provide the content and 
 ## Documentation languages
 
 English is the primary language for project documentation. Each Markdown guide has a neighboring `*.zh-TW.md` companion and reciprocal language links below its title. Update both versions when changing documented behavior. Preserve commands, identifiers, test inputs, and historical verification results during translation. Markdown files under `tests/fixtures/` are test data and are excluded from this convention.
+
+Please follow the [community code of conduct](CODE_OF_CONDUCT.md).
+
+[Browse good first issues](https://github.com/mike840609/knowledge-hub/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).

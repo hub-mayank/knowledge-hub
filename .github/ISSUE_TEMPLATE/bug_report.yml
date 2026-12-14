@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a reproducible problem with Knowledge Hub
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Use fictional notes. Remove tokens, share URLs and personal information. Follow [SECURITY.md](https://github.com/mike840609/knowledge-hub/blob/main/SECURITY.md) for vulnerabilities.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal Markdown example if useful.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Version or commit, browser, OS, hosted or self-hosted, Node.js version if known, and Personal or Team mode.
+    validations:
+      required: true

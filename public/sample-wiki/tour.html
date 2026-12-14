@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knowledge Hub · A tour in five screens</title>
+  <meta name="description" content="Explore a self-hosted Markdown workspace with linked notes, focus mode and a knowledge graph. Five screenshots, no account required.">
+  <meta property="og:image" content="tour/editor.png">
+  <link rel="icon" href="/icon.svg">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: auto; max-width: 1200px; padding: 0 5% 36px; background: #f8f9ff; color: #181b32; font: 16px/1.55 system-ui, sans-serif }
+    header, nav, footer, .brand { display: flex; align-items: center; gap: 18px; flex-wrap: wrap }
+    header, footer { justify-content: space-between; padding: 24px 0; border-bottom: 1px solid #dce0f0 }
+    .brand { font-size: 19px; font-weight: 700; gap: 8px; letter-spacing: -.04em }
+    a { color: #3544a6; text-underline-offset: 4px }
+    .button { color: white; background: #3949b3; padding: 9px 16px; border-radius: 9px; text-decoration: none; font-weight: 600 }
+    .button:hover { background: #243492 }
+    h1 { font-size: clamp(36px, 5vw, 64px); line-height: 1.08; margin: 56px 0 16px; letter-spacing: -.055em; max-width: 900px }
+    p { color: #4a5168; max-width: 68ch; margin: 12px 0 24px }
+    fieldset { position: relative; border: 0; padding: 0; margin: 36px 0 48px; min-width: 0 }
+    legend, input { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; pointer-events: none; opacity: 0 }
+    label { display: inline-block; padding: 8px 14px; border-radius: 10px; cursor: pointer; color: #444c6a; font-weight: 550 }
+    label:hover { background: #eef0fb }
+    input:checked + label { background: #dfe4ff; color: #263697 }
+    input:focus-visible + label, a:focus-visible { outline: 3px solid #5464d4; outline-offset: 3px }
+    figure { display: none; margin: 18px 0 0 }
+    #edit:checked ~ .edit, #focus:checked ~ .focus, #graph:checked ~ .graph,
+    #dark:checked ~ .dark, #phone:checked ~ .phone { display: block }
+    figure img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid #dce0f0; box-shadow: 0 16px 36px #34449212 }
+    .phone img { max-width: 360px; margin: auto }
+    figcaption { margin-bottom: 16px; color: #4a5168 }
+    h2 { letter-spacing: -.035em; margin-bottom: 0 }
+    @media(max-width: 600px) { header, nav { gap: 12px } h1 { margin-top: 32px } fieldset { display: grid; grid-template-columns: repeat(3, 1fr) } figure { grid-column: 1 / -1 } label { text-align: center; padding: 10px 0; font-size: 14px } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M7 8 15 17 25 10M15 17 24 26" stroke="currentColor" stroke-width="3"/><circle cx="15" cy="17" r="6" fill="#3949b3"/><circle cx="7" cy="8" r="4"/><circle cx="25" cy="10" r="4"/><circle cx="24" cy="26" r="3"/></svg>Knowledge Hub</div>
+    <nav><a href="https://github.com/mike840609/knowledge-hub">GitHub</a><a class="button" href="/">Open app</a></nav>
+  </header>
+  <main>
+    <h1>From field notes to a design decision.</h1>
+    <p>See how a research team connects interviews, experiments and review notes in a self-hosted Markdown workspace. Switch between five screenshots of a fictional project. Select any image to see it at full size.</p>
+    <fieldset>
+      <legend>Choose a screenshot</legend>
+      <input type="radio" id="edit" name="view" checked><label for="edit">Editor</label>
+      <input type="radio" id="focus" name="view"><label for="focus">Focus</label>
+      <input type="radio" id="graph" name="view"><label for="graph">Graph</label>
+      <input type="radio" id="dark" name="view"><label for="dark">Dark mode</label>
+      <input type="radio" id="phone" name="view"><label for="phone">Mobile</label>
+      <figure class="edit">
+        <figcaption>Turn observations into a checklist. Type <code>/</code> to add a block or <code>[[</code> to link a note.</figcaption>
+        <a href="tour/editor.png"><img src="tour/editor.png" alt="Designing a better search, with linked field notes and a checklist of experiments"></a>
+      </figure>
+      <figure class="focus">
+        <figcaption>Hide the sidebar and outline to concentrate on the findings. Press Esc to return to the workspace.</figcaption>
+        <a href="tour/focus.png"><img src="tour/focus.png" alt="The research note in a centered column with navigation hidden"></a>
+      </figure>
+      <figure class="graph">
+        <figcaption>Trace links from the search proposal to the interview guide, prototype and design review.</figcaption>
+        <a href="tour/graph.png"><img src="tour/graph.png" alt="A network of ten project notes connected by their links"></a>
+      </figure>
+      <figure class="dark">
+        <figcaption>Switch to a dark canvas while keeping the same notes and outline in view.</figcaption>
+        <a href="tour/dark.png"><img src="tour/dark.png" alt="The same design experiments in the dark theme"></a>
+      </figure>
+      <figure class="phone">
+        <figcaption>Look up the interview guide on a phone. The outline sits above the note on narrow screens.</figcaption>
+        <a href="tour/phone.png"><img src="tour/phone.png" alt="The mobile editor showing a link to the interview guide"></a>
+      </figure>
+    </fieldset>
+    <h2>Try a sample wiki</h2>
+    <p>Browse the <a href="en/index.md">English</a> or <a href="zh-TW/index.md" lang="zh-Hant">繁體中文</a> handbook source. To explore its links in the app, sign in and choose <b>Import folder → Try with a sample wiki</b>. Review the preview before importing.</p>
+    <h2>Bring your agent into a review</h2>
+    <p>Push a Markdown proposal from Claude Code or OpenCode, invite comments on specific passages, then review the proposed changes locally. <a href="https://github.com/mike840609/knowledge-hub/blob/main/docs/task-export-setup.md">Set up the CLI</a>.</p>
+  </main>
+  <footer><a href="https://github.com/mike840609/knowledge-hub#quick-start">Run locally</a><a href="https://github.com/mike840609/knowledge-hub#deployment">Self-host Knowledge Hub</a></footer>
+</body>
+</html>
