@@ -712,7 +712,7 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
       {!source && !failed && <DocumentPosition ready={ready} userId={userId} documentId={detail.inspectorData.documentId} />}
       {!ready && !source && !failed && !recovery ? standIn : null}
       <Article tabIndex={-1} data-review-document={ready && !source && !failed ? "" : undefined} hidden={source || failed || !ready}>
-        {loaded && Editor && !failed && <Editor caretKey={"kh:caret:" + userId + ":" + detail.inspectorData.documentId} titleMeta onNotice={(message) => showToast({ message, tone: "danger" })} reviewMarkdown={ready && !source && !recovery ? content.markdown : undefined} renderCode={renderCode} renderCorner={renderCorner} colourCode={colourCode} links={links} workspaceId={detail.inspectorData.workspaceId} documentId={detail.inspectorData.documentId}
+        {loaded && Editor && !failed && <Editor caretKey={"kh:caret:" + userId + ":" + detail.inspectorData.documentId} titleMeta onNotice={(message) => showToast({ message, tone: "danger" })} snapshotPending={pending.current} reviewMarkdown={ready && !source && !recovery ? content.markdown : undefined} renderCode={renderCode} renderCorner={renderCorner} colourCode={colourCode} links={links} workspaceId={detail.inspectorData.workspaceId} documentId={detail.inspectorData.documentId}
           transfer={{
             notify: showToast,
             sourceCurrent: id => !!writer && alive.current && authorization.current && !sourceRef.current &&
@@ -735,16 +735,19 @@ export function EditableDocument({ detail, markdown, metadata, revisionId, userI
             else setReady(true);
           }} onFail={() => setFailed(true)} onUserEdit={() => {
             // Signal dirty immediately, serialize once after a burst. Continuous
-            // typing still updates recovery and feeds the autosave queue every second.
+            // typing still updates recovery and feeds the autosave queue. Allow
+            // more time for long notes where a single full serialization can
+            // span multiple keystrokes. Leave a second for the autosave delay.
+            const large = content.markdown.length >= 100_000;
             if (!pending.current) {
               pending.current = true;
-              snapshotDeadline.current = performance.now() + 1000;
+              snapshotDeadline.current = performance.now() + (large ? 4000 : 1000);
               queueMicrotask(() => { if (alive.current && pending.current) render(value => value + 1); });
             }
             clearTimeout(snapshotTimer.current);
             snapshotTimer.current = setTimeout(() => {
               if (alive.current && !composing.current) flushRef.current();
-            }, Math.max(0, Math.min(200, snapshotDeadline.current - performance.now())));
+            }, Math.max(0, Math.min(large ? 500 : 200, snapshotDeadline.current - performance.now())));
           }} />}
       </Article>
       {(source || failed) && <textarea ref={sourceTextarea} aria-label="Markdown" value={content.markdown} disabled={!editable}
