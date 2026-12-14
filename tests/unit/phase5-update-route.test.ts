@@ -23,10 +23,10 @@ function request(body: unknown): Request {
   return new Request("http://127.0.0.1/api/documents/x", { method: "PATCH", body: JSON.stringify(body) });
 }
 
-function fakeServices(createRevision: ReturnType<typeof createRevisionMock>, metadata: Record<string, unknown> = { keep: "me" }): Services {
+function fakeServices(createRevision: ReturnType<typeof createRevisionMock>, metadata: Record<string, unknown> = { keep: "me" }, markdown = ""): Services {
   return {
     establishTrustedCaller: vi.fn(async () => ({ caller })),
-    queries: { getCurrentRevision: vi.fn(async () => ({ id: "rev-1", metadata })) },
+    queries: { getCurrentRevision: vi.fn(async () => ({ id: "rev-1", metadata, markdown })) },
     hub: { createRevision },
   } as unknown as Services;
 }
@@ -69,6 +69,14 @@ describe("PATCH /api/documents/[documentId] (spec §6.1, §6.3)", () => {
     vi.mocked(applicationServices).mockReturnValue(fakeServices(createRevision, { owner: "hr" }));
     await PATCH(request({ title: "New title", markdown: "Body", expectedCurrentRevisionId: "rev-1", updateMetadataTitle: true }), context);
     expect(createRevision.mock.calls[0]![1]).toMatchObject({ metadata: { owner: "hr" } });
+  });
+
+  it("saves heading aliases with the revision and returns them for in-page navigation", async () => {
+    const createRevision = createRevisionMock({ revisionId: "rev-2", revisionNo: 2, changed: true });
+    vi.mocked(applicationServices).mockReturnValue(fakeServices(createRevision, { owner: "hr" }, "# Start"));
+    const response = await PATCH(request({ title: "T", markdown: "# Finish", expectedCurrentRevisionId: "rev-1" }), context);
+    expect(await response.json()).toMatchObject({ headingAliases: [["start", "finish"]] });
+    expect(createRevision.mock.calls[0]![1]).toMatchObject({ metadata: { owner: "hr", khHeadingAliasesV1: [["start", "finish"]] } });
   });
 
   it("rejects a body missing expectedCurrentRevisionId with 400", async () => {

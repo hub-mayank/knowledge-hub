@@ -1,6 +1,8 @@
+import type { HeadingAlias } from "@/shared/markdown/heading-aliases";
+
 export type DocumentContent = { title: string; markdown: string };
 export type RevisionHistory = { state: "WORKING" | "CHECKPOINT"; activityId: string | null; windowStartedAt: Date | string | null; name: string | null; reason: string };
-export type SavedRevision = { revisionId: string; revisionNo: number; changed: boolean; history?: RevisionHistory; preservedRevision?: { id: string; revisionNo: number; createdAt: Date | string; createdBy: string; history?: RevisionHistory } };
+export type SavedRevision = { headingAliases?: HeadingAlias[]; revisionId: string; revisionNo: number; changed: boolean; history?: RevisionHistory; preservedRevision?: { id: string; revisionNo: number; createdAt: Date | string; createdBy: string; history?: RevisionHistory } };
 export type AutosaveStatus = "saved" | "pending" | "saving" | "error";
 const equal = (a: DocumentContent, b: DocumentContent) => a.title === b.title && a.markdown === b.markdown;
 /**

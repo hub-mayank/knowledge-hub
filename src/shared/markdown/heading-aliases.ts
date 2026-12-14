@@ -1,0 +1,62 @@
+import { collectHeadings } from "./outline";
+import { parseMarkdown } from "./parse";
+
+export type HeadingAlias = [previous: string, current: string];
+const MAX_ALIASES = 200;
+const isSlug = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= 512 && /^[\p{L}\p{M}\p{N}\p{Pc}-]+$/u.test(value);
+
+// Imported metadata can contain anything. An unrelated field must survive a save.
+export function readHeadingAliases(value: unknown): HeadingAlias[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_ALIASES) return;
+  if (value.every(pair => Array.isArray(pair) && pair.length === 2 && pair.every(isSlug))) return value;
+}
+
+/**
+ * Anchor unchanged headings first. Within each gap, pair replacements only
+ * when the number and depth of headings agree. Never redirect a live slug
+ * (including duplicate suffixes), or infer a rename from a move.
+ */
+export function updateHeadingAliases(before: string, after: string, aliases: HeadingAlias[]): HeadingAlias[] {
+  if (before === after || !before) return aliases;
+  if (!aliases.length && !/[#=-]/.test(before)) return [];
+  const old = collectHeadings(parseMarkdown(before));
+  if (!old.length) return [];
+  const next = collectHeadings(parseMarkdown(after));
+  const oldSlugs = new Set(old.map(h => h.slug));
+  const positions = new Map(next.map((h, index) => [h.slug, index]));
+  const renamed = new Map<string, string>();
+  let start = 0;
+  let offset = 0;
+  for (let i = 0; i <= old.length; i++) {
+    const end = i === old.length ? next.length : positions.get(old[i].slug);
+    if (end === undefined) continue;
+    if (i > start && i - start === end - offset) {
+      const gap = next.slice(offset, end);
+      if (gap.every((h, j) => !oldSlugs.has(h.slug) && h.depth === old[start + j].depth)) {
+        gap.forEach((h, j) => renamed.set(old[start + j].slug, h.slug));
+      }
+    }
+    start = i + 1;
+    offset = end + 1;
+  }
+
+  // Renaming the first of two equal headings can renumber the unchanged
+  // second one. Its former suffixed slug is safe to redirect if now vacant.
+  if (old.length === next.length) {
+    old.forEach((h, i) => {
+      if (!positions.has(h.slug) && h.text === next[i].text && h.depth === next[i].depth) {
+        renamed.set(h.slug, next[i].slug);
+      }
+    });
+  }
+  const result = new Map<string, string>();
+  for (const [from, to] of aliases) {
+    const current = renamed.get(to) ?? to;
+    if (!positions.has(from) && positions.has(current) && isSlug(current)) result.set(from, current);
+  }
+  for (const [from, to] of renamed) {
+    if (isSlug(from) && isSlug(to)) result.set(from, to);
+  }
+  return [...result].slice(-MAX_ALIASES);
+}
